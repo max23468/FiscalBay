@@ -26,13 +26,14 @@ import {
   planChoiceParam,
   planPath,
   pricingPath,
+  probayGuidePath,
   visitParam,
 } from "../app-links";
 import { annualPaidMonths, lifetimeSlots, premiumOffers, priceGeneration } from "../catalog";
 import { sitePages } from "../copy/site-pages.server";
 import { hasLifetime } from "../domain/lifetime.server";
 import { languageFromPath, localizedPath } from "../i18n";
-import { siteMeta } from "../site-meta";
+import { appEntityId, appPlatforms, siteMeta } from "../site-meta";
 import { publicPage, publicPageCache, siteListing } from "../site.server";
 import type { Route } from "./+types/pricing";
 
@@ -118,6 +119,8 @@ export async function loader({ request }: Route.LoaderArgs) {
         purchaseNote: purchasesOpen || listing.reserve ? t.purchaseNote : t.closed,
         taxNote: t.taxNote,
         comparisonLink: t.comparisonLink,
+        probayLink: t.probayLink,
+        appDescription: sitePages[language].home.description,
         compare: t.compare,
         paymentsTitle: t.paymentsTitle,
         payments: sitePages[language].faq.items
@@ -168,10 +171,13 @@ export function meta({ loaderData }: Route.MetaArgs): Route.MetaDescriptors {
       "script:ld+json": {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
+        "@id": appEntityId(origin),
         name: "FiscalBay",
         applicationCategory: "BusinessApplication",
-        operatingSystem: "Web",
+        operatingSystem: appPlatforms,
         url: `${origin}${localizedPath(language)}`,
+        description: copy.appDescription,
+        publisher: { "@id": `${origin}/#organization` },
         inLanguage: language,
         offers: [
           offer(copy.free, 0),
@@ -366,12 +372,20 @@ export default function Pricing({ loaderData }: Route.ComponentProps) {
             </TableBody>
           </Table>
           <p className="text-sm leading-relaxed text-pretty text-muted-foreground">{t.taxNote}</p>
-          <a
-            href={localizedPath(language, comparisonGuidePath)}
-            className="w-fit font-medium text-primary underline-offset-[0.25em] hover:underline"
-          >
-            {t.comparisonLink}
-          </a>
+          <div className="flex flex-wrap gap-x-8 gap-y-3">
+            <a
+              href={localizedPath(language, comparisonGuidePath)}
+              className="font-medium text-primary underline-offset-[0.25em] hover:underline"
+            >
+              {t.comparisonLink}
+            </a>
+            <a
+              href={localizedPath(language, probayGuidePath)}
+              className="font-medium text-primary underline-offset-[0.25em] hover:underline"
+            >
+              {t.probayLink}
+            </a>
+          </div>
         </section>
         <section aria-labelledby="pagamenti" className="grid gap-4">
           <h2 id="pagamenti" className="text-2xl font-semibold">

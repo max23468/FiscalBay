@@ -29,8 +29,9 @@ import {
 import { annualPaidMonths } from "../catalog";
 import { sitePages } from "../copy/site-pages.server";
 import { languageFromPath, localizedPath } from "../i18n";
+import { microsoftStoreUrl } from "../installed-app";
 import { botUrl } from "../integrations/telegram.server";
-import { siteMeta } from "../site-meta";
+import { appEntityId, appPlatforms, siteMeta } from "../site-meta";
 import { faqItems, publicPage, siteListing } from "../site.server";
 import type { Route } from "./+types/site";
 
@@ -134,17 +135,36 @@ export function meta({ loaderData }: Route.MetaArgs): Route.MetaDescriptors {
             url: `${origin}/`,
             logo: `${origin}/apple-touch-icon.png`,
             description: copy.description,
-            // Profili che appartengono a FiscalBay: il bot Telegram dell'ambiente.
-            sameAs: [telegramBot],
+            // Profili che appartengono a FiscalBay: il bot Telegram dell'ambiente e la scheda dello
+            // Store.
+            sameAs: [telegramBot, microsoftStoreUrl(language)],
             // I contatti generali usano `info@`; `supporto@` resta all'assistenza clienti (§14).
             email: infoEmail,
           },
           {
             "@type": "WebSite",
+            "@id": `${origin}/#website`,
             name: "FiscalBay",
             url: `${origin}/`,
             inLanguage: language,
             publisher: { "@id": organization },
+          },
+          // Lo stesso servizio che Prezzi descrive con le offerte, con lo stesso identificativo.
+          {
+            "@type": "SoftwareApplication",
+            "@id": appEntityId(origin),
+            name: "FiscalBay",
+            applicationCategory: "BusinessApplication",
+            operatingSystem: appPlatforms,
+            url: `${origin}${localizedPath(language)}`,
+            description: copy.description,
+            publisher: { "@id": organization },
+            offers: {
+              "@type": "Offer",
+              price: "0.00",
+              priceCurrency: "EUR",
+              url: `${origin}${localizedPath(language, pricingPath)}`,
+            },
           },
         ],
       },
@@ -282,6 +302,11 @@ export default function Site({ loaderData }: Route.ComponentProps) {
             <a href={localizedPath(language, comparisonGuidePath)} className={textLink}>
               {t.comparisonLink}
             </a>
+            {t.guideLinks.map((link) => (
+              <a key={link.path} href={localizedPath(language, link.path)} className={textLink}>
+                {link.label}
+              </a>
+            ))}
           </div>
         </div>
       </section>

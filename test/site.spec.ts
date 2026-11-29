@@ -370,7 +370,7 @@ describe("radice pubblica e area riservata", () => {
     );
     // Ogni pagina porta il giorno dell'ultima modifica del contenuto.
     expect(xml).toContain(
-      '<url><loc>https://fiscalbay.it/en/pricing</loc><lastmod>2026-11-06</lastmod><xhtml:link rel="alternate" hreflang="it" href="https://fiscalbay.it/prezzi"/><xhtml:link rel="alternate" hreflang="en" href="https://fiscalbay.it/en/pricing"/><xhtml:link rel="alternate" hreflang="x-default" href="https://fiscalbay.it/prezzi"/></url>',
+      '<url><loc>https://fiscalbay.it/en/pricing</loc><lastmod>2026-11-29</lastmod><xhtml:link rel="alternate" hreflang="it" href="https://fiscalbay.it/prezzi"/><xhtml:link rel="alternate" hreflang="en" href="https://fiscalbay.it/en/pricing"/><xhtml:link rel="alternate" hreflang="x-default" href="https://fiscalbay.it/prezzi"/></url>',
     );
     expect(xml.match(/<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/gu)).toHaveLength(locations.length);
     expect(xml).not.toMatch(/termini|privacy|accesso|\/app/u);
@@ -382,7 +382,7 @@ describe("radice pubblica e area riservata", () => {
     >[0]);
     expect(home).toEqual(
       expect.arrayContaining([
-        { title: "Recupera il Codice Fiscale dagli ordini eBay | FiscalBay" },
+        { title: "Recupera il Codice Fiscale degli acquirenti eBay | FiscalBay" },
         { tagName: "link", rel: "canonical", href: "http://localhost:5173/" },
         { tagName: "link", rel: "alternate", hrefLang: "en", href: "http://localhost:5173/en" },
         {
@@ -407,15 +407,36 @@ describe("radice pubblica e area riservata", () => {
         url: "http://localhost:5173/",
         logo: "http://localhost:5173/apple-touch-icon.png",
         description: sitePages.it.home.description,
-        sameAs: ["https://t.me/FiscalBayTestBot"],
+        sameAs: [
+          "https://t.me/FiscalBayTestBot",
+          "https://apps.microsoft.com/detail/9NJTL8FD7DMH?hl=it-IT",
+        ],
         email: infoEmail,
       },
       {
         "@type": "WebSite",
+        "@id": "http://localhost:5173/#website",
         name: "FiscalBay",
         url: "http://localhost:5173/",
         inLanguage: "it",
         publisher: { "@id": "http://localhost:5173/#organization" },
+      },
+      // Lo stesso servizio delle offerte di Prezzi, con lo stesso identificativo.
+      {
+        "@type": "SoftwareApplication",
+        "@id": "http://localhost:5173/#app",
+        name: "FiscalBay",
+        applicationCategory: "BusinessApplication",
+        operatingSystem: "Web, Windows",
+        url: "http://localhost:5173/",
+        description: sitePages.it.home.description,
+        publisher: { "@id": "http://localhost:5173/#organization" },
+        offers: {
+          "@type": "Offer",
+          price: "0.00",
+          priceCurrency: "EUR",
+          url: "http://localhost:5173/prezzi",
+        },
       },
     ]);
     const english = siteRouteMeta({ loaderData: await callRoute(loadSite, "/en") } as Parameters<

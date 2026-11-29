@@ -7,6 +7,13 @@ import { languages, localizedPath, type Language } from "./i18n";
 const ogLocales: Record<Language, string> = { it: "it_IT", en: "en_GB" };
 
 /**
+ * Identificativo del servizio nei dati strutturati di home e Prezzi, che lo descrivono come lo
+ * stesso SoftwareApplication; si usa dal browser o dal Microsoft Store (D342).
+ */
+export const appEntityId = (origin: string) => `${origin}/#app`;
+export const appPlatforms = "Web, Windows";
+
+/**
  * Immagine delle condivisioni, 1200×630, per pagina e lingua (`scripts/og-images.mjs`): le pagine
  * della sitemap hanno la propria, dal percorso italiano; le altre quella della home.
  */

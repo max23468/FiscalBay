@@ -76,7 +76,9 @@ test("barra del sito su due righe da smartphone e lingua sulla stessa pagina", a
   );
   await bar.getByRole("link", { name: "English" }).click();
   await expect(page).toHaveURL(/\/en\/pricing$/u);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pricing");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Pricing for eBay buyers’ tax codes (Codice Fiscale)",
+  );
 
   // Sotto i 1024 px le pagine stanno in una seconda riga sempre visibile, senza menu da aprire.
   const pages = bar.getByRole("navigation", { name: "Site pages" });

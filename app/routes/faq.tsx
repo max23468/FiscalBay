@@ -57,7 +57,7 @@ export default function Faq({ loaderData }: Route.ComponentProps) {
       <PageIntro title={t.title} />
       <div className={cn(siteColumn, "py-12 sm:py-16")}>
         <div className="grid max-w-[65ch] gap-8">
-          <FaqList items={t.items} />
+          <FaqList items={t.items} level={2} />
           <p className="text-pretty">
             {t.more}{" "}
             <a

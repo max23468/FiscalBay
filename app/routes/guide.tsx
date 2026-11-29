@@ -50,7 +50,12 @@ export async function loader({ request }: Route.LoaderArgs) {
     copy: {
       ...article,
       alt: sitePages[language].shots[article.solution.shot],
-      updatedLabel: t.updated(formatDate(article.updated, language, "date")),
+      dates: t.dates(
+        formatDate(article.published, language, "date"),
+        article.updated === article.published
+          ? null
+          : formatDate(article.updated, language, "date"),
+      ),
       solutionTitle: t.solutionTitle,
       demo: { ...t.demo, href: localizedPath(language, demoOrdersPath) },
       start: t.start,
@@ -345,7 +350,7 @@ export default function Guide({ loaderData }: Route.ComponentProps) {
         )}
       >
         <article className="grid max-w-3xl content-start gap-10">
-          <p className="text-sm text-muted-foreground">{t.updatedLabel}</p>
+          <p className="text-sm text-muted-foreground">{t.dates}</p>
           {t.sections.map((section) => (
             <section key={section.title} className="grid gap-3">
               <h2 className="text-xl font-semibold text-balance">{section.title}</h2>
