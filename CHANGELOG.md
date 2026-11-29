@@ -2,7 +2,42 @@
 
 Modifiche rilevanti di FiscalBay 2.x. Le versioni `rc` sono release candidate interne del test; la Production riceve soltanto versioni pubblicate con il proprio rilascio, con il giorno scritto dalla promozione. Le parti «Novità» e «What's new» di una versione sono la pagina Novità dell'app.
 
-## [2.0.12]
+## [2.0.12] - 2026-11-29
+
+### Novità
+
+#### Miglioramenti
+
+- **Filtri attivi in vista.** Sotto i filtri degli Ordini ogni filtro scelto compare accanto alla ricerca, con la sua X per toglierlo; con più filtri «Reimposta filtri» li toglie tutti e lascia la ricerca.
+- **Seleziona tutti.** In «Seleziona» la barra in basso sceglie con un clic tutti gli ordini caricati, e «Deseleziona tutti» li toglie.
+
+#### Correzioni
+
+- **Chiusura del dettaglio.** Un doppio clic sulla X del dettaglio di un ordine riporta all’elenco degli Ordini, senza tornare alla pagina aperta prima.
+- **Numeri e indirizzi.** L’Esportazione scrive i conteggi con il punto delle migliaia, come gli Ordini, e una provincia che eBay riporta già fra parentesi non ne riceve altre.
+
+### What's new
+
+#### Improvements
+
+- **Active filters in view.** Under the Orders filters every filter you chose appears next to the search, with its own X to remove it; with more than one filter «Reset filters» removes them all and keeps the search.
+- **Select all.** In «Select» the bar at the bottom picks every loaded order in one click, and «Deselect all» clears them.
+
+#### Fixes
+
+- **Closing the details.** A double click on the X of an order’s details takes you back to the Orders list, without returning to the page you had open before.
+- **Numbers and addresses.** Export writes its counts with the thousands separator, like Orders, and a province that eBay already sends in parentheses does not get another pair.
+
+### Altre modifiche
+
+- **FAQ per argomento.** La FAQ divide le domande in tre argomenti, con l’indice degli argomenti e il rimando al Supporto a lato da 1024 px, al posto della colonna sola con lo spazio vuoto a destra.
+- **Tempi di risposta dell’assistenza.** Il Supporto del sito e il modulo dell’app dicono che rispondiamo di solito entro un giorno lavorativo.
+- **Rimborsi su Prezzi.** Le domande sui pagamenti di Prezzi e la FAQ spiegano che recesso e rimborsi seguono le condizioni di Stripe e i diritti del consumatore, come nei Termini.
+- **Stato senza risultati.** Quando filtri o ricerca non trovano ordini il testo invita a modificare o reimpostare i criteri scelti, senza parlare di ricerca se non ce n’è una.
+- **Titoli delle pagine del sito.** Home, Funzionalità, Prezzi, Sicurezza e Guide hanno titolo della scheda e titolo della pagina che cominciano dalla parola cercata dai venditori, per esempio «Prezzi per il Codice Fiscale degli ordini eBay»; l'home parla del Codice Fiscale degli acquirenti eBay.
+- **Link alle guide.** Home, Prezzi, FAQ e Funzionalità portano alle guide su dove trovare il Codice Fiscale, sul Codice Fiscale non visibile, sulla fattura elettronica e sull'alternativa a ProBay.
+- **Guide e FAQ.** Ogni guida mostra la data di pubblicazione e, se diversa, quella dell'ultimo aggiornamento. Il confronto con ProBay spiega come è stato fatto e quando, e dice che ProBay non si scarica più dagli store. Le domande delle FAQ sono titoli e una nuova domanda spiega che FiscalBay si apre dal browser e si installa anche dal Microsoft Store.
+- **Dati strutturati.** L'organizzazione cita la scheda del Microsoft Store; home e Prezzi descrivono FiscalBay come la stessa applicazione, per il web e per Windows.
 
 ## [2.0.11] - 2026-11-20
 
