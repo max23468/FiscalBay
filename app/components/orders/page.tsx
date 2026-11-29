@@ -40,7 +40,7 @@ import { OrdersHeader, OrdersNotices, TrialNotice } from "./notices";
 import { FirstUse, NoOrders } from "./onboarding";
 import { usePendingList } from "./pending-list";
 import { SelectionBar, useOrderSelection } from "./selection";
-import { OrdersToolbar, SearchChip } from "./toolbar";
+import { ActiveCriteria, OrdersToolbar } from "./toolbar";
 
 const unlockableOrder = (order: OrderView) => unlockable(order.fiscal);
 
@@ -230,8 +230,15 @@ function OrdersList({
   const listParams = new URLSearchParams(location.search);
   listParams.set(snapshotParam, data.snapshot);
   const listHref = `${location.pathname}?${listParams}`;
-  const { selecting, selected, selectRef, startSelecting, stopSelecting, toggleSelected } =
-    useOrderSelection();
+  const {
+    selecting,
+    selected,
+    selectRef,
+    startSelecting,
+    stopSelecting,
+    toggleSelected,
+    selectOnly,
+  } = useOrderSelection();
   useListSnapshot(data, selecting || data.detail !== null);
   // Si ripristina una volta: dettaglio, «Carica altri» e Indietro conservano poi la selezione
   // modificata, senza riportare quella esportata.
@@ -274,7 +281,12 @@ function OrdersList({
         selectRef={selectRef}
         onToggleSelect={() => (selecting ? stopSelecting() : startSelecting())}
       />
-      <SearchChip query={data.search} clearable={orders.length > 0 || !onlySearch} />
+      <ActiveCriteria
+        query={data.search}
+        searchClearable={orders.length > 0 || !onlySearch}
+        stores={data.stores}
+        plan={data.account.plan}
+      />
       <ListNotices data={data} orders={orders} unlock={unlock} />
       {freshHref ? (
         <div className="flex justify-center">
@@ -325,6 +337,8 @@ function OrdersList({
           lockedSelected={lockedSelected}
           remaining={remainingUnlocks(data.account)}
           suspended={data.account.freeSuspended}
+          loaded={orders.length}
+          onSelectAll={(all) => selectOnly(all ? orders.map((order) => order.id) : [])}
           onUnlock={submitSelection}
           onCancel={stopSelecting}
           onExport={

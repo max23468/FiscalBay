@@ -491,9 +491,14 @@ for (const scenario of scenarios) {
           // delle regole di speculazione, che Chromium esegue fuori dall'instradamento della prova e
           // quindi senza l'override di versione; prima dell'attivazione in Production la home
           // arriverebbe dalla versione attiva, con risorse che quella caricata non ha.
+          // Sotto carico la home può arrivare dopo l'attesa: un nuovo Invio sul logo della home,
+          // che dopo l'idratazione porta `?via=`, aggiungerebbe una seconda voce e Indietro resterebbe
+          // sulla home. Si ripete soltanto finché la pagina non è arrivata.
           await expect(async () => {
-            await homeLink.focus();
-            await page.keyboard.press("Enter");
+            if (!atHome(new URL(page.url()))) {
+              await homeLink.focus();
+              await page.keyboard.press("Enter");
+            }
             await expect(page).toHaveURL(atHome, { timeout: 2_000 });
           }).toPass();
           await networkIdle(page);

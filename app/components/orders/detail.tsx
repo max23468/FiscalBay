@@ -333,11 +333,16 @@ export function OrderSheet({
   if (detail && detail !== shown) setShown(detail);
   // Il focus va sul pannello: la lettura parte dal titolo e la vista resta in cima.
   const panel = useRef<HTMLDivElement>(null);
+  // Durante l'animazione di chiusura un doppio clic sulla X, o Esc seguito da un clic fuori,
+  // chiude di nuovo: si torna indietro una volta sola per ogni voce della cronologia.
+  const closedAt = useRef<string | null>(null);
   return (
     <Sheet
       open={detail !== null}
       onOpenChange={(open) => {
         if (!open) {
+          if (closedAt.current === location.key) return;
+          closedAt.current = location.key;
           if (openedFromList(location.state)) void navigate(-1);
           else
             void navigate(`${appHref(links, "ordini")}${location.search}`, {

@@ -50,6 +50,8 @@ export function useOrderSelection() {
     },
     stopSelecting,
     toggleSelected,
+    /** Sostituisce la selezione, per «Seleziona tutti» e «Deseleziona tutti». */
+    selectOnly: (ids: Iterable<string>) => setSelected(new Set(ids)),
   };
 }
 
@@ -59,11 +61,16 @@ export function SelectionBar({
   lockedSelected,
   remaining,
   suspended = false,
+  loaded,
+  onSelectAll,
   onUnlock,
   onCancel,
   onExport,
 }: {
   selected: string[];
+  /** Ordini caricati nell'elenco: «Seleziona tutti» li sceglie, senza caricarne altri. */
+  loaded: number;
+  onSelectAll: (all: boolean) => void;
   lockedSelected: string[];
   remaining: number | null;
   /** Free sospeso dall'assistenza: lo sblocco non si conferma e l'avviso lo spiega. */
@@ -76,6 +83,7 @@ export function SelectionBar({
   const { t } = useCopy();
   const count = lockedSelected.length;
   const exceeds = suspended || (remaining !== null && count > remaining);
+  const all = loaded > 0 && selected.length === loaded;
   const bar = useRef<HTMLDivElement>(null);
   // L'altezza della barra solleva gli avvisi brevi della shell, che altrimenti la coprirebbero.
   useEffect(() => {
@@ -100,6 +108,9 @@ export function SelectionBar({
           <span className="text-xs text-muted-foreground">{t.orders.selectedLocked(count)}</span>
         </p>
         <div className="flex flex-wrap items-center gap-2">
+          <Button variant="ghost" onClick={() => onSelectAll(!all)}>
+            {all ? t.orders.deselectAll : t.orders.selectAll}
+          </Button>
           <AlertDialog>
             <AlertDialogTrigger
               render={

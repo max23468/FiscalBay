@@ -22,7 +22,7 @@ import { buildOutput } from "./lib/build-output.mjs";
  * che usa le schermate dell'anteprima. Lasciano una ventina di KiB sopra la pagina più pesante:
  * fermano un aumento accidentale, non la crescita ordinaria dei testi (D182).
  */
-export const budgetKiB = { public: 170, app: 302 };
+export const budgetKiB = { public: 175, app: 305 };
 
 // In inglese anteprima e accesso hanno i segmenti tradotti, come gli indirizzi dell'app.
 const appPath = /^(?:en\/)?(?:app|admin|anteprima|preview|demo|accesso|sign-in)(?:\/|$)/u;

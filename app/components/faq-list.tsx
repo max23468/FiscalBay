@@ -24,7 +24,9 @@ export function FaqList({ items, level = 3 }: { items: readonly FaqItem[]; level
               className="size-4 shrink-0 text-muted-foreground transition-[rotate] duration-(--duration-quick) group-open:rotate-180 motion-reduce:transition-none"
             />
           </summary>
-          <p className="pr-7 pb-2 leading-relaxed text-pretty text-muted-foreground">{item.a}</p>
+          <p className="max-w-[65ch] pr-7 pb-2 leading-relaxed text-pretty text-muted-foreground">
+            {item.a}
+          </p>
           {item.link ? (
             <p className="pr-7 pb-3">
               <a

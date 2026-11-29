@@ -315,6 +315,7 @@ const it = {
       "Risposte su FiscalBay: come ottenere Codice Fiscale e Partita IVA dagli ordini eBay, piani, prova Pro, pagamenti, permessi e dati.",
     items: [
       {
+        topic: { id: "codice-fiscale", title: "FiscalBay e il Codice Fiscale" },
         q: "Cos’è FiscalBay?",
         a: "Un servizio web che legge i tuoi ordini eBay e ti mostra il Codice Fiscale dell’acquirente, quando disponibile su eBay, pronto da copiare ed esportare.",
       },
@@ -354,6 +355,11 @@ const it = {
         a: "Sì, con Pro: le notifiche Telegram ti portano ogni nuovo ordine con il Codice Fiscale, quando disponibile su eBay, pronto da copiare.",
       },
       {
+        q: "FiscalBay è un’app da installare?",
+        a: "No: si apre dal browser, su computer e telefono. Se preferisci un’app, la installi dal browser oppure, su Windows, dal Microsoft Store.",
+      },
+      {
+        topic: { id: "piani", title: "Piani e pagamenti" },
         q: "Serve una carta per iniziare?",
         payment: true,
         a: "No. Il piano Free è gratuito e la prova Pro di 14 giorni non chiede una carta.",
@@ -369,6 +375,11 @@ const it = {
         a: "Con Stripe, che gestisce pagamento, imposte, ricevute e fatture. Disdici quando vuoi da Stripe: Pro resta attivo fino alla fine del periodo pagato.",
       },
       {
+        q: "Posso chiedere un rimborso?",
+        payment: true,
+        a: "Recesso e rimborsi seguono le condizioni di Stripe mostrate prima del pagamento, fermi i diritti che la legge ti riconosce come consumatore. Per altri casi scrivi all’assistenza, che li valuta uno per uno. I dettagli sono nei Termini di servizio.",
+      },
+      {
         q: "Cos’è il piano a vita?",
         payment: true,
         a: "Pro con un pagamento unico, senza rinnovi. I posti sono venti in tutto.",
@@ -378,10 +389,7 @@ const it = {
         a: "Con Free hai un negozio attivo, sostituibile ogni 90 giorni. Con Pro colleghi più negozi.",
       },
       {
-        q: "FiscalBay è un’app da installare?",
-        a: "No: si apre dal browser, su computer e telefono. Se preferisci un’app, la installi dal browser oppure, su Windows, dal Microsoft Store.",
-      },
-      {
+        topic: { id: "dati", title: "Permessi e dati" },
         q: "Quali permessi chiede FiscalBay su eBay?",
         a: "Soltanto la lettura degli ordini e dell’identità del negozio. FiscalBay non modifica nulla sul tuo account eBay.",
       },
@@ -390,6 +398,7 @@ const it = {
         a: "Ordini, Codici Fiscali, Partite IVA e file esportati sono conservati sui server del nostro fornitore di hosting nell’Unione Europea. Pagamenti, assistenza e Telegram seguono i fornitori indicati nell’Informativa privacy. Quando elimini un negozio o l’account, i suoi dati vengono cancellati, salvo i pochi dati minimi indicati nell’Informativa privacy.",
       },
     ],
+    topicsTitle: "Argomenti",
     more: "Non trovi la risposta?",
     support: "Vai al Supporto",
   },
@@ -696,6 +705,7 @@ const en: SitePagesCopy = {
       "Answers about FiscalBay: tax code (Codice Fiscale) and VAT number from eBay orders, plans, the Pro trial, payments, permissions and data.",
     items: [
       {
+        topic: { id: "codice-fiscale", title: "FiscalBay and the tax code" },
         q: "What is FiscalBay?",
         a: "A web service that reads your eBay orders and shows you the buyer’s tax code (Codice Fiscale), when eBay provides it, ready to copy and export.",
       },
@@ -732,6 +742,11 @@ const en: SitePagesCopy = {
         a: "Yes, with Pro: Telegram notifications bring you every new order with the tax code, when eBay provides it, ready to copy.",
       },
       {
+        q: "Is FiscalBay an app I need to install?",
+        a: "No: it opens in your browser, on computer and phone. If you prefer an app, install it from your browser or, on Windows, from the Microsoft Store.",
+      },
+      {
+        topic: { id: "piani", title: "Plans and payments" },
         q: "Do I need a card to get started?",
         payment: true,
         a: "No. The Free plan costs nothing and the 14-day Pro trial does not ask for a card.",
@@ -747,6 +762,11 @@ const en: SitePagesCopy = {
         a: "With Stripe, which handles payment, taxes, receipts and invoices. Cancel whenever you like from Stripe: Pro stays active until the end of the paid period.",
       },
       {
+        q: "Can I get a refund?",
+        payment: true,
+        a: "Withdrawal and refunds follow Stripe’s terms shown before payment. The rights the law grants you as a consumer are unaffected. For other cases write to support, which assesses them one by one. Details are in the Terms of service.",
+      },
+      {
         q: "What is the lifetime plan?",
         payment: true,
         a: "Pro with a single payment and no renewals. There are twenty places in total.",
@@ -756,10 +776,7 @@ const en: SitePagesCopy = {
         a: "On Free you have one active store, replaceable every 90 days. With Pro you connect more stores.",
       },
       {
-        q: "Is FiscalBay an app I need to install?",
-        a: "No: it opens in your browser, on computer and phone. If you prefer an app, install it from your browser or, on Windows, from the Microsoft Store.",
-      },
-      {
+        topic: { id: "dati", title: "Permissions and data" },
         q: "Which permissions does FiscalBay ask for on eBay?",
         a: "Only reading your orders and your store’s identity. FiscalBay never changes anything on your eBay account.",
       },
@@ -768,6 +785,7 @@ const en: SitePagesCopy = {
         a: "Orders, tax codes, VAT numbers and exported files are stored on our hosting provider’s servers in the European Union. Payments, support and Telegram follow the providers listed in the Privacy policy. When you delete a store or your account, its data is erased, except for the minimal data listed in the Privacy policy.",
       },
     ],
+    topicsTitle: "Topics",
     more: "Can’t find the answer?",
     support: "Go to Support",
   },
