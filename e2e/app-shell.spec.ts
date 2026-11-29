@@ -243,7 +243,7 @@ for (const area of areas)
     await page.getByRole("button", { name: "Account" }).click();
     await page.getByRole("menu").getByRole("menuitem", { name: "Visita fiscalbay.it" }).click();
     await expect(page).toHaveURL(/\/$/u);
-    await expect(page).toHaveTitle("Recupera il Codice Fiscale dagli ordini eBay | FiscalBay");
+    await expect(page).toHaveTitle("Recupera il Codice Fiscale degli acquirenti eBay | FiscalBay");
     const bar = page.getByRole("banner");
     if (area.base !== "/app") {
       // L'anteprima non ha una sessione: il sito propone l'accesso.

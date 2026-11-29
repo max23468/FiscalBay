@@ -72,7 +72,7 @@ test(
     // «Apri l'app» torna agli Ordini, senza uscire.
     await page.goto("/?visita=1");
     await expect(page).toHaveURL(/\/$/u);
-    await expect(page).toHaveTitle("Recupera il Codice Fiscale dagli ordini eBay | FiscalBay");
+    await expect(page).toHaveTitle("Recupera il Codice Fiscale degli acquirenti eBay | FiscalBay");
     await page.getByRole("link", { name: "Apri l’app" }).first().click();
     await expect(page).toHaveTitle("Ordini | FiscalBay");
     await page.goto("/en");

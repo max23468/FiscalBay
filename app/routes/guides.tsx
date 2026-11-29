@@ -46,7 +46,7 @@ export default function Guides({ loaderData }: Route.ComponentProps) {
   const { signedIn, copy: t } = loaderData;
   return (
     <SiteLayout path={guidesPath} signedIn={signedIn}>
-      <PageIntro title={t.title} lead={t.lead} />
+      <PageIntro title={t.heading} lead={t.lead} />
       <div className={cn(siteColumn, "py-12 sm:py-16")}>
         <ul className="grid max-w-3xl gap-4">
           {t.articles.map((article) => (

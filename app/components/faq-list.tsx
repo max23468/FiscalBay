@@ -7,14 +7,18 @@ export interface FaqItem {
   link?: { label: string; href: string };
 }
 
-/** Domande e risposte apribili una per una, senza JavaScript. */
-export function FaqList({ items }: { items: readonly FaqItem[] }) {
+/**
+ * Domande e risposte apribili una per una, senza JavaScript. Ogni domanda è un titolo del livello
+ * sotto quello che introduce l'elenco: 2 nella pagina FAQ, 3 dentro una sezione.
+ */
+export function FaqList({ items, level = 3 }: { items: readonly FaqItem[]; level?: 2 | 3 }) {
+  const Question = level === 2 ? "h2" : "h3";
   return (
     <div className="grid divide-y border-y">
       {items.map((item) => (
         <details key={item.q} className="group py-1">
           <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-sm py-2 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
-            {item.q}
+            <Question>{item.q}</Question>
             <ChevronDown
               aria-hidden="true"
               className="size-4 shrink-0 text-muted-foreground transition-[rotate] duration-(--duration-quick) group-open:rotate-180 motion-reduce:transition-none"

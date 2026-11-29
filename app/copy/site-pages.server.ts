@@ -7,6 +7,10 @@ import type { Language } from "../i18n";
  */
 const exportGuidePath = "/guide/esportare-ordini-ebay-excel-csv" satisfies GuidePath;
 const comparisonGuidePath = "/guide/confronto-console-venditori-ebay-ready-pro" satisfies GuidePath;
+const findGuidePath = "/guide/trovare-codice-fiscale-ordini-ebay" satisfies GuidePath;
+const notVisibleGuidePath = "/guide/codice-fiscale-non-visibile-ordine-ebay" satisfies GuidePath;
+const invoiceGuidePath = "/guide/codice-fiscale-fattura-elettronica-ebay" satisfies GuidePath;
+const probayGuidePath = "/guide/alternativa-probay-codice-fiscale-ebay" satisfies GuidePath;
 /** Ordini della demo pubblica, aperti dalla FAQ. */
 const demoPath = "/demo/ordini";
 
@@ -17,10 +21,10 @@ const demoPath = "/demo/ordini";
  */
 const it = {
   home: {
-    title: "Recupera il Codice Fiscale dagli ordini eBay",
+    title: "Recupera il Codice Fiscale degli acquirenti eBay",
     description:
       "Recupera e gestisci il Codice Fiscale dei tuoi ordini eBay, quando disponibile su eBay, con sincronizzazione automatica, export e notifiche.",
-    hero: "FiscalBay: trova e gestisci il Codice Fiscale dei tuoi ordini eBay.",
+    hero: "FiscalBay: trova e gestisci il Codice Fiscale degli acquirenti eBay.",
     body: "Colleghi il tuo negozio eBay e FiscalBay riporta il Codice Fiscale dell’acquirente, quando disponibile su eBay, pronto da copiare ed esportare. Anche la Partita IVA, se c’è.",
     howItWorks: "Come funziona",
     demo: "Guarda la demo",
@@ -85,6 +89,11 @@ const it = {
     faqLink: "Tutte le domande",
     allFeatures: "Tutte le funzionalità",
     comparisonLink: "FiscalBay, Console venditori eBay e Ready Pro a confronto",
+    /** Guide sulla domanda principale e sull'alternativa a ProBay, con l'ancora della loro query. */
+    guideLinks: [
+      { label: "Dove trovare il Codice Fiscale dell’acquirente eBay", path: findGuidePath },
+      { label: "Alternativa a ProBay per il Codice Fiscale", path: probayGuidePath },
+    ],
     pricingLink: "Vedi i prezzi",
     closing: "Prova FiscalBay con il tuo negozio eBay.",
     freeQuota: (base: number) => `Con il piano Free sblocchi ${base} ordini ogni 7 giorni.`,
@@ -94,12 +103,9 @@ const it = {
         : `Promozione Free per un periodo limitato: ${quota} ordini da sbloccare ogni 7 giorni invece di ${base}.`,
   },
   features: {
-    title: "Funzionalità",
-    /**
-     * Titolo della scheda e dei risultati di ricerca, con il nome della pagina e poi la parola
-     * chiave.
-     */
-    metaTitle: "Funzionalità | Codice Fiscale degli ordini eBay",
+    title: "Funzionalità per Codice Fiscale e Partita IVA degli ordini eBay",
+    /** Titolo della scheda e dei risultati di ricerca, che comincia dalla parola chiave. */
+    metaTitle: "Codice Fiscale e Partita IVA dagli ordini eBay",
     description:
       "Codice Fiscale e Partita IVA dagli ordini eBay, sincronizzazione automatica, ricerca, export CSV e XLSX, notifiche Telegram e più negozi.",
     lead: "Il Codice Fiscale dei tuoi ordini eBay a portata di mano, dal collegamento del negozio all’export.",
@@ -133,6 +139,7 @@ const it = {
         title: "Notifiche Telegram",
         body: "Ricevi su Telegram i nuovi ordini con il Codice Fiscale, oppure un riepilogo, e lo copi dal messaggio.",
         premium: true,
+        guide: { label: "Codice Fiscale non visibile nell’ordine eBay", path: notVisibleGuidePath },
       },
       {
         shot: "negozi",
@@ -158,12 +165,9 @@ const it = {
   },
 
   pricing: {
-    title: "Prezzi",
-    /**
-     * Titolo della scheda e dei risultati di ricerca, con il nome della pagina e poi la parola
-     * chiave.
-     */
-    metaTitle: "Prezzi | Codice Fiscale degli ordini eBay",
+    title: "Prezzi per il Codice Fiscale degli ordini eBay",
+    /** Titolo della scheda e dei risultati di ricerca, che comincia dalla parola chiave. */
+    metaTitle: "Prezzi per il Codice Fiscale degli ordini eBay",
     description:
       "Piano Free gratuito e Pro mensile, annuale o a vita per recuperare il Codice Fiscale dagli ordini eBay. Prova Pro di 14 giorni senza carta.",
     lead: "Inizia gratis. Passa a Pro quando ti servono più ordini, più negozi e più storico.",
@@ -219,6 +223,7 @@ const it = {
       "Prezzi IVA esclusa. Stripe gestisce il pagamento e calcola le imposte del tuo paese e il totale, anche nella tua valuta, prima di pagare. Ricevute e fatture arrivano da Stripe.",
     compare: "Confronto dei piani",
     comparisonLink: "FiscalBay, Console venditori eBay e Ready Pro a confronto",
+    probayLink: "Alternativa a ProBay per il Codice Fiscale",
     paymentsTitle: "Domande sui pagamenti",
     feature: "Funzione",
     included: "Incluso",
@@ -245,12 +250,9 @@ const it = {
     },
   },
   security: {
-    title: "Sicurezza",
-    /**
-     * Titolo della scheda e dei risultati di ricerca, con il nome della pagina e poi la parola
-     * chiave.
-     */
-    metaTitle: "Sicurezza | Codice Fiscale degli ordini eBay",
+    title: "Sicurezza dei dati dei tuoi ordini eBay",
+    /** Titolo della scheda e dei risultati di ricerca, che comincia dalla parola chiave. */
+    metaTitle: "Sicurezza dei dati degli ordini eBay",
     description:
       "Come FiscalBay protegge l’accesso al tuo negozio eBay e i dati dei tuoi ordini: sola lettura, token cifrati e dati nell’Unione Europea.",
     lead: "FiscalBay legge i tuoi ordini e non li modifica. Ecco come proteggiamo l’accesso e i dati.",
@@ -333,11 +335,15 @@ const it = {
       {
         q: "FiscalBay emette la fattura elettronica?",
         a: "No. FiscalBay ti dà Codice Fiscale e Partita IVA dell’acquirente da usare nel tuo gestionale o nel software di fatturazione, anche con l’export.",
-        guide: { label: "Guida all’esportazione", path: exportGuidePath },
+        guide: { label: "Fattura elettronica delle vendite eBay", path: invoiceGuidePath },
       },
       {
         q: "Dove trovo il Codice Fiscale dell’acquirente di un ordine eBay?",
         a: "Quando l’acquirente lo indica, eBay lo associa all’ordine. FiscalBay lo legge con le API ufficiali e lo mostra nella scheda dell’ordine, con ricerca ed export, senza aprire gli ordini uno alla volta su eBay.",
+        guide: {
+          label: "Dove trovare il Codice Fiscale dell’acquirente eBay",
+          path: findGuidePath,
+        },
       },
       {
         q: "Posso esportare gli ordini eBay in Excel con il Codice Fiscale?",
@@ -347,6 +353,10 @@ const it = {
       {
         q: "Posso ricevere il Codice Fiscale dei nuovi ordini senza aprire FiscalBay?",
         a: "Sì, con Pro: le notifiche Telegram ti portano ogni nuovo ordine con il Codice Fiscale, quando disponibile su eBay, pronto da copiare.",
+      },
+      {
+        q: "FiscalBay è un’app da installare?",
+        a: "No: si apre dal browser, su computer e telefono. Se preferisci un’app, la installi dal browser oppure, su Windows, dal Microsoft Store.",
       },
       {
         topic: { id: "piani", title: "Piani e pagamenti" },
@@ -422,7 +432,7 @@ const en: SitePagesCopy = {
     title: "Get eBay buyers’ tax code (Codice Fiscale)",
     description:
       "Get and manage the tax code (Codice Fiscale) of your eBay orders, when eBay provides it, with automatic sync, export and notifications.",
-    hero: "FiscalBay: find and manage the tax code (Codice Fiscale) of your eBay orders.",
+    hero: "FiscalBay: find and manage your eBay buyers’ tax code (Codice Fiscale).",
     body: "Connect your eBay store and FiscalBay shows the buyer’s tax code (Codice Fiscale), when eBay provides it, ready to copy and export. The VAT number (Partita IVA) too, when there is one.",
     howItWorks: "How it works",
     demo: "See the demo",
@@ -480,6 +490,10 @@ const en: SitePagesCopy = {
     faqLink: "All questions",
     allFeatures: "All features",
     comparisonLink: "FiscalBay, eBay Seller Hub and Ready Pro compared",
+    guideLinks: [
+      { label: "Where to find an eBay buyer’s tax code", path: findGuidePath },
+      { label: "ProBay alternative for the tax code", path: probayGuidePath },
+    ],
     pricingLink: "See pricing",
     closing: "Try FiscalBay with your eBay store.",
     freeQuota: (base) => `On the Free plan you unlock ${base} orders every 7 days.`,
@@ -489,8 +503,8 @@ const en: SitePagesCopy = {
         : `Free promotion for a limited time: ${quota} orders to unlock every 7 days instead of ${base}.`,
   },
   features: {
-    title: "Features",
-    metaTitle: "Features | Tax code (Codice Fiscale) on eBay",
+    title: "Features for your eBay buyers’ tax code and VAT number",
+    metaTitle: "eBay buyers’ tax code and VAT number",
     description:
       "Tax code (Codice Fiscale) and VAT number from your eBay orders, automatic sync, search, CSV and XLSX export, Telegram alerts and multiple stores.",
     lead: "The tax code (Codice Fiscale) of your eBay orders at hand, from connecting your store to exporting.",
@@ -524,6 +538,7 @@ const en: SitePagesCopy = {
         title: "Telegram notifications",
         body: "Get new orders with their tax code on Telegram, or a digest, and copy it from the message.",
         premium: true,
+        guide: { label: "Tax code not visible on the eBay order", path: notVisibleGuidePath },
       },
       {
         shot: "negozi",
@@ -549,8 +564,8 @@ const en: SitePagesCopy = {
   },
 
   pricing: {
-    title: "Pricing",
-    metaTitle: "Pricing | Tax code (Codice Fiscale) on eBay",
+    title: "Pricing for eBay buyers’ tax codes (Codice Fiscale)",
+    metaTitle: "Pricing for eBay tax codes (Codice Fiscale)",
     description:
       "Free plan at no cost and Pro monthly, annual or lifetime to get the tax code (Codice Fiscale) from your eBay orders. 14-day Pro trial with no card.",
     lead: "Start for free. Move to Pro when you need more orders, more stores and more history.",
@@ -604,6 +619,7 @@ const en: SitePagesCopy = {
       "Prices exclude VAT. Stripe handles payment and works out your country’s taxes and the total, in your currency too, before you pay. Receipts and invoices come from Stripe.",
     compare: "Compare plans",
     comparisonLink: "FiscalBay, eBay Seller Hub and Ready Pro compared",
+    probayLink: "ProBay alternative for the tax code",
     paymentsTitle: "Questions about payments",
     feature: "Feature",
     included: "Included",
@@ -629,8 +645,8 @@ const en: SitePagesCopy = {
     },
   },
   security: {
-    title: "Security",
-    metaTitle: "Security | Tax code (Codice Fiscale) on eBay",
+    title: "Security of your eBay order data",
+    metaTitle: "Security of your eBay order data",
     description:
       "How FiscalBay protects access to your eBay store and your order data: read-only access, encrypted tokens and data in the European Union.",
     lead: "FiscalBay reads your orders and never changes them. Here is how we protect access and data.",
@@ -709,11 +725,12 @@ const en: SitePagesCopy = {
       {
         q: "Does FiscalBay issue e-invoices?",
         a: "No. FiscalBay gives you the buyer’s tax code and VAT number to use in your management or invoicing software, including through export.",
-        guide: { label: "Export guide", path: exportGuidePath },
+        guide: { label: "Italian e-invoices for eBay sales", path: invoiceGuidePath },
       },
       {
         q: "Where do I find the buyer’s tax code for an eBay order?",
         a: "When the buyer enters it, eBay attaches it to the order. FiscalBay reads it through the official APIs and shows it on the order card, with search and export, without opening orders one by one on eBay.",
+        guide: { label: "Where to find an eBay buyer’s tax code", path: findGuidePath },
       },
       {
         q: "Can I export eBay orders to Excel with the tax code?",
@@ -723,6 +740,10 @@ const en: SitePagesCopy = {
       {
         q: "Can I get the tax code of new orders without opening FiscalBay?",
         a: "Yes, with Pro: Telegram notifications bring you every new order with the tax code, when eBay provides it, ready to copy.",
+      },
+      {
+        q: "Is FiscalBay an app I need to install?",
+        a: "No: it opens in your browser, on computer and phone. If you prefer an app, install it from your browser or, on Windows, from the Microsoft Store.",
       },
       {
         topic: { id: "piani", title: "Plans and payments" },

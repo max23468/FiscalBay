@@ -103,10 +103,11 @@ export const faqPath = "/faq";
 
 /** Guide del sito: l'elenco e gli articoli, ciascuno con il proprio indirizzo stabile. */
 export const guidesPath = "/guide";
-/** Guide richiamate da altre pagine del sito: l'export e il confronto con le altre soluzioni. */
+/** Guide richiamate da altre pagine del sito: l'export e i confronti con le altre soluzioni. */
 export const exportGuidePath = `${guidesPath}/esportare-ordini-ebay-excel-csv` as const;
 export const comparisonGuidePath =
   `${guidesPath}/confronto-console-venditori-ebay-ready-pro` as const;
+export const probayGuidePath = `${guidesPath}/alternativa-probay-codice-fiscale-ebay` as const;
 export const guidePaths = [
   `${guidesPath}/trovare-codice-fiscale-ordini-ebay`,
   `${guidesPath}/codice-fiscale-non-visibile-ordine-ebay`,
@@ -114,7 +115,7 @@ export const guidePaths = [
   `${guidesPath}/codice-fiscale-fattura-elettronica-ebay`,
   exportGuidePath,
   `${guidesPath}/partita-iva-acquirente-ebay`,
-  `${guidesPath}/alternativa-probay-codice-fiscale-ebay`,
+  probayGuidePath,
   comparisonGuidePath,
 ] as const;
 export type GuidePath = (typeof guidePaths)[number];
