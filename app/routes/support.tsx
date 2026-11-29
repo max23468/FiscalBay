@@ -74,7 +74,7 @@ export default function Support({ loaderData }: Route.ComponentProps) {
               <a href={`mailto:${supportEmail}`} className="link-underline">
                 {supportEmail}
               </a>
-              .
+              . {t.supportPage.responseTime}
             </p>
           </section>
         </div>

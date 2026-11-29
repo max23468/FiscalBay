@@ -49,9 +49,14 @@ export function countryName(code: string, language: Language): string {
     : code;
 }
 
+/** Provincia fra parentesi, senza raddoppiarle quando eBay la riporta già così. */
+export function parenthesized(value: string): string {
+  return /^\(.*\)$/u.test(value) ? value : `(${value})`;
+}
+
 /** Stesse righe per la lettura e la copia, senza separatori per campi assenti. */
 export function addressRows(address: AddressView, language: Language): string[] {
-  const province = address.province ? `(${address.province})` : "";
+  const province = address.province ? parenthesized(address.province) : "";
   return [
     address.line,
     [address.postalCode, address.city, province].filter(Boolean).join(" "),

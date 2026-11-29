@@ -143,6 +143,8 @@ export const en: AppCopy = {
     searchActive: (query) => `Search: ${query}`,
     clearSearch: "Clear search",
     resetFilters: "Reset filters",
+    activeCriteria: "Active search and filters",
+    removeFilter: (name) => `Remove the ${name} filter`,
     premiumOption: "Available with Pro",
     payment: {
       paid: "Paid",
@@ -186,6 +188,8 @@ export const en: AppCopy = {
     },
     select: "Select",
     selectOrder: (id) => `Select order ${id}`,
+    selectAll: "Select all",
+    deselectAll: "Deselect all",
     selected: (count) => `${grouped(count)} selected`,
     selectedLocked: (count) =>
       count === 0
@@ -196,9 +200,9 @@ export const en: AppCopy = {
     exportSelected: "Export",
     unlockTitle: (count) => `Unlock ${grouped(count)} ${plural(count, "order", "orders")}?`,
     unlockConfirmText: (count, remaining) =>
-      `After unlocking, you will have ${remaining - count} ${plural(remaining - count, "unlock", "unlocks")} left this cycle.`,
+      `After unlocking, you will have ${grouped(remaining - count)} ${plural(remaining - count, "unlock", "unlocks")} left this cycle.`,
     unlockExceeds: (count, remaining) =>
-      `You selected ${grouped(count)} orders to unlock, but you have ${remaining} ${plural(remaining, "unlock", "unlocks")} left this cycle. Reduce the selection.`,
+      `You selected ${grouped(count)} orders to unlock, but you have ${grouped(remaining)} ${plural(remaining, "unlock", "unlocks")} left this cycle. Reduce the selection.`,
     unlockConfirm: "Unlock",
     dontAskUnlock: "Don’t ask again",
     unlockFailed: "Unlock failed. Check the orders and remaining unlocks, then try again.",
@@ -345,7 +349,7 @@ export const en: AppCopy = {
       `${store} is connected and up to date as of ${time}. New orders will appear here.`,
     openStore: "Open store",
     noResultsTitle: "No results",
-    noResultsBody: "No orders match the filters. Change your search criteria.",
+    noResultsBody: "No orders match the criteria. Change or reset them.",
     noSearchResultsBody: "Try another search.",
     loading: "Loading orders",
     list: "Order list",
@@ -670,7 +674,7 @@ export const en: AppCopy = {
       exportFiscalAll: "All",
       exportFiscalAvailable: "Only with a tax code or VAT number",
       exportCount: (orders, locked) =>
-        `${orders} ${plural(orders, "order", "orders")}.${locked === 0 ? "" : ` For ${locked} ${plural(locked, "order", "orders")} to unlock, tax code and VAT number stay empty.`}`,
+        `${grouped(orders)} ${plural(orders, "order", "orders")}.${locked === 0 ? "" : ` For ${grouped(locked)} ${plural(locked, "order", "orders")} to unlock, tax code and VAT number stay empty.`}`,
       exportNone: {
         scope: "No orders to export: the chosen orders are no longer available.",
         period: "No orders in this period.",
@@ -936,6 +940,7 @@ export const en: AppCopy = {
       whatsNew: "What’s new",
       formErrors: "Fix the highlighted fields.",
       supportEmail: "You can also write to",
+      responseTime: "We usually reply within one business day.",
     },
   },
   profile: {
@@ -1084,6 +1089,7 @@ export const en: AppCopy = {
       "In the app, write from the support form: you can attach your account’s diagnostic summary.",
     openForm: "Open the form",
     email: "Or write to",
+    responseTime: "We usually reply within one business day.",
     faq: "Questions before you start",
   },
   access: {

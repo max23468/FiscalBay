@@ -338,6 +338,20 @@ describe("vista condivisa e criteri degli ordini", () => {
         }),
       }).shipTo?.locality,
     ).toBe("Trento (TN)");
+    // Una provincia che eBay riporta già fra parentesi non ne riceve altre.
+    expect(
+      view({
+        summary: summary({
+          buyer: buyer({
+            shipTo: {
+              name: null,
+              phone: null,
+              address: { ...address, city: "Rheinfelden", stateOrProvince: "(Baden)" },
+            },
+          }),
+        }),
+      }).shipTo?.locality,
+    ).toBe("Rheinfelden (Baden)");
   });
 
   it("propone il modello nella lingua dell'acquirente dal Paese di fatturazione", () => {
@@ -478,6 +492,12 @@ describe("vista condivisa e criteri degli ordini", () => {
       },
     });
     expect(foreign.billingAddress?.province).toBe("Comunidad de Madrid");
+    expect(
+      addressRows(
+        { ...formatted.billingAddress!, city: "Rheinfelden", province: "(Baden)" },
+        "it",
+      )[1],
+    ).toBe("00100 Rheinfelden (Baden)");
     expect(
       addressRows(
         {

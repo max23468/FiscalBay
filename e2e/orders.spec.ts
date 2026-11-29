@@ -369,6 +369,12 @@ test.describe("area reale", () => {
         // Chiuso, il dettaglio lascia soltanto la voce in avanti: Indietro non lo riapre.
         expect(await page.evaluate(() => history.length)).toBe(entries + 1);
         await expect(title).toBeFocused();
+        // Un doppio clic sulla X chiude una volta sola: due ritorni uscirebbero dagli Ordini.
+        await title.click();
+        await expect(dialog).toBeFocused();
+        await dialog.getByRole("button", { name: "Chiudi", exact: true }).dblclick();
+        await expect(dialog).toBeHidden();
+        await expect(page).toHaveURL(/\/app\/ordini(?:\?vista=[0-9a-z]+)?$/u);
         const href = (await title.getAttribute("href"))!;
         await page.goto(href);
         await expect(dialog).toBeVisible();
@@ -1343,6 +1349,35 @@ test("un nuovo accesso ricorda soltanto il negozio, l'istantanea resta su «Cari
   // Lontano dalla cima l'elenco riceve l'istantanea, senza una nuova lettura.
   await page.mouse.wheel(0, 600);
   await expect(page).toHaveURL(/\/anteprima\/ordini\?vista=[0-9a-z]+$/u);
+});
+
+test("ricerca e filtri attivi in etichette con la X; «Reimposta filtri» lascia la ricerca", async ({
+  page,
+}) => {
+  await open(page, "/anteprima/ordini", "ordinario");
+  const search = new URL(await searched(page, "Rossi"), page.url()).searchParams;
+  search.set("pagamento", "paid");
+  search.set("spedizione", "shipped");
+  await open(page, `/anteprima/ordini?${search}`, "ordinario");
+  const criteria = page.getByRole("list", { name: "Ricerca e filtri attivi" });
+  await expect(criteria.getByRole("listitem")).toHaveText([
+    "Ricerca: Rossi",
+    "Pagamento: Pagato",
+    "Spedizione: Spedito",
+  ]);
+  await criteria.getByRole("button", { name: "Togli il filtro Spedizione" }).click();
+  await expect(page).not.toHaveURL(/spedizione=/u);
+  await expect(page.getByRole("combobox", { name: "Spedizione", exact: true })).toContainText(
+    "Tutti",
+  );
+  // Con un solo filtro basta la sua X.
+  await expect(page.getByRole("button", { name: "Reimposta filtri" })).toHaveCount(0);
+  await page.getByRole("combobox", { name: "Codice Fiscale", exact: true }).click();
+  await page.getByRole("option", { name: "Disponibile", exact: true }).click();
+  await expect(criteria.getByRole("listitem")).toHaveCount(3);
+  await page.getByRole("button", { name: "Reimposta filtri" }).click();
+  await expect(page).not.toHaveURL(/pagamento=|fiscale=/u);
+  await expect(criteria.getByRole("listitem")).toHaveText(["Ricerca: Rossi"]);
 });
 
 test.describe("caricamento degli Ordini reali", () => {

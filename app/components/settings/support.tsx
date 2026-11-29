@@ -195,7 +195,7 @@ function SupportForm({
             <a href={`mailto:${supportEmail}`} className="link-underline">
               {supportEmail}
             </a>
-            .
+            . {t.settings.support.responseTime}
           </p>
         </form>
       </Group>

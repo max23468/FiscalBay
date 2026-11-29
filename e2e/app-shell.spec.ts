@@ -423,6 +423,21 @@ test("lo sblocco di una scheda conserva la selezione", async ({ page }) => {
   ).toBeChecked();
 });
 
+test("«Seleziona tutti» sceglie gli ordini caricati e torna «Deseleziona tutti»", async ({
+  page,
+}) => {
+  await open(page, "/anteprima/ordini?fiscale=locked");
+  await page.getByRole("button", { name: "Seleziona", exact: true }).click();
+  await page.getByRole("button", { name: "Seleziona tutti", exact: true }).click();
+  await expect(page.getByText("2 selezionati")).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /^Seleziona l’ordine / })).toHaveCount(2);
+  for (const checkbox of await page.getByRole("checkbox", { name: /^Seleziona l’ordine / }).all())
+    await expect(checkbox).toBeChecked();
+  await page.getByRole("button", { name: "Deseleziona tutti", exact: true }).click();
+  await expect(page.getByText("0 selezionati")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Seleziona tutti", exact: true })).toBeVisible();
+});
+
 test("la selezione sblocca più ordini entro la quota", async ({ page }) => {
   await open(page, "/anteprima/ordini?fiscale=locked");
   await page.getByRole("button", { name: "Seleziona" }).click();

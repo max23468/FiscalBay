@@ -1,4 +1,5 @@
 import { contactsView } from "../contact";
+import { parenthesized } from "../format";
 import { shownTaxType } from "../tax-quality";
 import type {
   FiscalNotice,
@@ -84,7 +85,9 @@ function sourceStatus<Status extends string>(
 /** Luogo di consegna sintetico: città, provincia tra parentesi. */
 function locality(address: NonNullable<BuyerSnapshot["shipTo"]>["address"]) {
   if (!address?.city) return null;
-  return address.stateOrProvince ? `${address.city} (${address.stateOrProvince})` : address.city;
+  return address.stateOrProvince
+    ? `${address.city} ${parenthesized(address.stateOrProvince)}`
+    : address.city;
 }
 
 /** ID dell'inserzione eBay in testa all'identità stabile della riga (`<inserzione>-<riga>`). */

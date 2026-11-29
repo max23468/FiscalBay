@@ -20,6 +20,9 @@ const inactivityTitle = "Letture in pausa per inattività";
 /** Invito a contattare l'assistenza, uguale in ogni pagina. */
 const contactSupport = "Contatta l’assistenza";
 
+/** Tempo di risposta dell'assistenza, nel Supporto del sito e sotto il modulo dell'app. */
+const supportResponseTime = "Rispondiamo di solito entro un giorno lavorativo.";
+
 /**
  * Periodi di Premium, nella pagina del piano e nel riepilogo diagnostico. Stringhe e non un oggetto
  * condiviso: un oggetto usato in due punti terrebbe i testi nel bundle del browser.
@@ -154,6 +157,8 @@ export const it = {
     searchActive: (query: string) => `Ricerca: ${query}`,
     clearSearch: "Cancella ricerca",
     resetFilters: "Reimposta filtri",
+    activeCriteria: "Ricerca e filtri attivi",
+    removeFilter: (name: string) => `Togli il filtro ${name}`,
     premiumOption: "Disponibile con Pro",
     payment: {
       paid: "Pagato",
@@ -198,6 +203,8 @@ export const it = {
     },
     select: "Seleziona",
     selectOrder: (id: string) => `Seleziona l’ordine ${id}`,
+    selectAll: "Seleziona tutti",
+    deselectAll: "Deseleziona tutti",
     selected: (count: number) => `${grouped(count)} ${plural(count, "selezionato", "selezionati")}`,
     selectedLocked: (count: number) =>
       count === 0
@@ -209,9 +216,9 @@ export const it = {
     unlockTitle: (count: number) =>
       `Sbloccare ${grouped(count)} ${plural(count, "ordine", "ordini")}?`,
     unlockConfirmText: (count: number, remaining: number) =>
-      `Dopo lo sblocco ${plural(remaining - count, "ti resterà", "ti resteranno")} ${remaining - count} ${plural(remaining - count, "sblocco", "sblocchi")} in questo ciclo.`,
+      `Dopo lo sblocco ${plural(remaining - count, "ti resterà", "ti resteranno")} ${grouped(remaining - count)} ${plural(remaining - count, "sblocco", "sblocchi")} in questo ciclo.`,
     unlockExceeds: (count: number, remaining: number) =>
-      `Hai selezionato ${grouped(count)} ordini da sbloccare, ma hai ${remaining} ${plural(remaining, "sblocco disponibile", "sblocchi disponibili")} in questo ciclo. Riduci la selezione.`,
+      `Hai selezionato ${grouped(count)} ordini da sbloccare, ma hai ${grouped(remaining)} ${plural(remaining, "sblocco disponibile", "sblocchi disponibili")} in questo ciclo. Riduci la selezione.`,
     unlockConfirm: "Sblocca",
     dontAskUnlock: "Non chiedermelo più",
     unlockFailed: "Sblocco non riuscito. Controlla gli ordini e gli sblocchi rimasti, poi riprova.",
@@ -367,7 +374,7 @@ export const it = {
       `${store} è collegato e aggiornato al ${time}. I nuovi ordini compariranno qui.`,
     openStore: "Apri il negozio",
     noResultsTitle: "Nessun risultato",
-    noResultsBody: "Nessun ordine corrisponde ai filtri. Modifica i criteri di ricerca.",
+    noResultsBody: "Nessun ordine corrisponde ai criteri. Modificali o reimpostali.",
     noSearchResultsBody: "Prova un’altra ricerca.",
     loading: "Caricamento degli ordini",
     list: "Elenco ordini",
@@ -694,7 +701,7 @@ export const it = {
       exportFiscalAll: "Tutti",
       exportFiscalAvailable: "Solo con Codice Fiscale o Partita IVA",
       exportCount: (orders: number, locked: number) =>
-        `${orders} ${plural(orders, "ordine", "ordini")}.${locked === 0 ? "" : ` Per ${locked} ${plural(locked, "ordine da sbloccare", "ordini da sbloccare")} Codice Fiscale e Partita IVA restano vuoti.`}`,
+        `${grouped(orders)} ${plural(orders, "ordine", "ordini")}.${locked === 0 ? "" : ` Per ${grouped(locked)} ${plural(locked, "ordine da sbloccare", "ordini da sbloccare")} Codice Fiscale e Partita IVA restano vuoti.`}`,
       exportNone: {
         scope: "Nessun ordine da esportare: gli ordini scelti non sono più disponibili.",
         period: "Nessun ordine nel periodo.",
@@ -963,6 +970,7 @@ export const it = {
       whatsNew: "Novità",
       formErrors: "Correggi i campi evidenziati.",
       supportEmail: "Puoi scrivere anche a",
+      responseTime: supportResponseTime,
     },
   },
   profile: {
@@ -1116,6 +1124,7 @@ export const it = {
       "Dall’app scrivi dal modulo di assistenza: puoi allegare il riepilogo diagnostico del tuo account.",
     openForm: "Apri il modulo",
     email: "Oppure scrivi a",
+    responseTime: supportResponseTime,
     faq: "Domande prima di iniziare",
   },
   /** Pagina di accesso e registrazione. */

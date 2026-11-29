@@ -1,7 +1,7 @@
 import { cn } from "cn";
 import { FileSpreadsheet, ListChecks, SlidersHorizontal, X } from "lucide-react";
 import { useId, useState, useSyncExternalStore } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 
 import { useAction } from "~/components/action";
 import { useCopy } from "~/components/copy-context";
@@ -11,7 +11,7 @@ import { buttonLink } from "~/components/ui/button-variants";
 import { Field, FieldLabel } from "~/components/ui/field";
 import { Select, SelectContent, SelectTrigger, SelectValue } from "~/components/ui/select";
 
-import { listFilterParams } from "../../orders/order-criteria";
+import { listFilterParams, type ListFilterParam } from "../../orders/order-criteria";
 import { rememberStore, withoutListPosition } from "../../orders/order-list";
 import { searchParam } from "../../orders/order-search";
 import {
@@ -195,6 +195,50 @@ function ToolbarActions({
   );
 }
 
+/** Filtri dell'elenco, uguali nei menu e nelle etichette dei filtri attivi. */
+function useFilters(
+  stores: Array<{ id: string; name: string }>,
+  plan: Plan,
+): Array<{ name: ListFilterParam; label: string; options: FilterOption[]; fit?: boolean }> {
+  const { t } = useCopy();
+  return [
+    ...(stores.length > 1
+      ? [
+          {
+            name: "negozio" as const,
+            label: t.orders.store,
+            options: stores.map((store) => ({ value: store.id, label: store.name })),
+            fit: false,
+          },
+        ]
+      : []),
+    {
+      name: "periodo",
+      label: t.orders.period,
+      options: orderPeriods.map((period) => ({
+        value: period,
+        label: t.orders.periods[period],
+        premium: plan !== "premium" && premiumOrderPeriods.has(period),
+      })),
+    },
+    {
+      name: "pagamento",
+      label: t.orders.paymentStatus,
+      options: paymentStatuses.map((value) => ({ value, label: t.orders.payment[value] })),
+    },
+    {
+      name: "spedizione",
+      label: t.orders.shippingStatus,
+      options: shippingStatuses.map((value) => ({ value, label: t.orders.shipping[value] })),
+    },
+    {
+      name: "fiscale",
+      label: t.orders.fiscalStatus,
+      options: fiscalSituations.map((value) => ({ value, label: t.orders.fiscal[value] })),
+    },
+  ];
+}
+
 /**
  * Filtri dell'elenco nell'URL, modalità Seleziona, esportazione dell'elenco filtrato e ripristino
  * della conferma di sblocco.
@@ -221,6 +265,7 @@ export function OrdersToolbar({
   const [, setParams] = useSearchParams();
   // I filtri mostrano subito la scelta, anche mentre l'elenco si carica.
   const { params } = usePendingList();
+  const filterList = useFilters(stores, plan);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [settled, setSettled] = useState(false);
   const active = listFilterParams.filter((key) => params.get(key)).length;
@@ -259,62 +304,15 @@ export function OrdersToolbar({
           !settled && "max-md:min-h-0 max-md:overflow-hidden",
         )}
       >
-        {stores.length > 1 ? (
+        {filterList.map((filter) => (
           <FilterSelect
-            label={t.orders.store}
-            name="negozio"
-            value={params.get("negozio") ?? ""}
-            options={stores.map((store) => ({ value: store.id, label: store.name }))}
-            fit={false}
+            key={filter.name}
+            {...filter}
+            value={params.get(filter.name) ?? ""}
             allLabel={t.orders.all}
             onChange={change}
           />
-        ) : null}
-        <FilterSelect
-          label={t.orders.period}
-          name="periodo"
-          value={params.get("periodo") ?? ""}
-          options={orderPeriods.map((period) => ({
-            value: period,
-            label: t.orders.periods[period],
-            premium: plan !== "premium" && premiumOrderPeriods.has(period),
-          }))}
-          allLabel={t.orders.all}
-          onChange={change}
-        />
-        <FilterSelect
-          label={t.orders.paymentStatus}
-          name="pagamento"
-          value={params.get("pagamento") ?? ""}
-          options={paymentStatuses.map((status) => ({
-            value: status,
-            label: t.orders.payment[status],
-          }))}
-          allLabel={t.orders.all}
-          onChange={change}
-        />
-        <FilterSelect
-          label={t.orders.shippingStatus}
-          name="spedizione"
-          value={params.get("spedizione") ?? ""}
-          options={shippingStatuses.map((status) => ({
-            value: status,
-            label: t.orders.shipping[status],
-          }))}
-          allLabel={t.orders.all}
-          onChange={change}
-        />
-        <FilterSelect
-          label={t.orders.fiscalStatus}
-          name="fiscale"
-          value={params.get("fiscale") ?? ""}
-          options={fiscalSituations.map((situation) => ({
-            value: situation,
-            label: t.orders.fiscal[situation],
-          }))}
-          allLabel={t.orders.all}
-          onChange={change}
-        />
+        ))}
       </div>
     </div>
   );
@@ -346,35 +344,85 @@ export function OrdersToolbar({
   );
 }
 
-/** Ricerca attiva, con la possibilità di toglierla quando non lascerebbe la pagina vuota. */
-export function SearchChip({
-  query,
-  clearable = true,
+/** Criterio attivo con il comando che lo toglie, quando c'è. */
+function CriterionChip({
+  label,
+  removeLabel,
+  onRemove,
 }: {
-  query: string | null;
-  clearable?: boolean;
+  label: string;
+  removeLabel: string;
+  onRemove?: () => void;
 }) {
-  const { t } = useCopy();
-  const location = useLocation();
-  const navigate = useNavigate();
-  if (!query) return null;
   return (
-    <p className="-mt-2 flex items-center gap-2 text-sm">
-      <span className="text-pretty break-words">{t.orders.searchActive(query)}</span>
-      {clearable ? (
-        <Button
-          variant="ghost"
-          size="icon-sm"
-          aria-label={t.orders.clearSearch}
-          onClick={() => {
-            const next = withoutListPosition(new URLSearchParams(location.search));
-            next.delete(searchParam);
-            void navigate({ search: next.toString() }, { preventScrollReset: true });
-          }}
-        >
+    <li className="flex min-w-0 items-center gap-1 rounded-md border bg-card py-0.5 pr-0.5 pl-2.5">
+      <span className="text-pretty break-words">{label}</span>
+      {onRemove ? (
+        <Button variant="ghost" size="icon-sm" aria-label={removeLabel} onClick={onRemove}>
           <X aria-hidden="true" />
         </Button>
       ) : null}
-    </p>
+    </li>
+  );
+}
+
+/**
+ * Ricerca e filtri attivi sotto i filtri, ognuno con la sua X; con più di un filtro anche
+ * «Reimposta filtri», che lascia la ricerca. La ricerca resta senza X quando toglierla lascerebbe
+ * la pagina vuota: lì c'è già «Cancella ricerca».
+ */
+export function ActiveCriteria({
+  query,
+  searchClearable = true,
+  stores,
+  plan,
+}: {
+  query: string | null;
+  searchClearable?: boolean;
+  stores: Array<{ id: string; name: string }>;
+  plan: Plan;
+}) {
+  const { t } = useCopy();
+  const navigate = useNavigate();
+  // Come i filtri, le etichette seguono subito la scelta anche mentre l'elenco si carica.
+  const { params } = usePendingList();
+  // Come nei menu, un valore sconosciuto o un periodo Pro nel Free valgono «Tutti».
+  const filters = useFilters(stores, plan).flatMap(({ name, label, options }) => {
+    const option = options.find((item) => item.value === params.get(name) && !item.premium);
+    return option ? [{ key: name, name: label, label: option.label }] : [];
+  });
+  if (!query && filters.length === 0) return null;
+  const without = (keys: readonly string[]) => {
+    const next = withoutListPosition(params);
+    for (const key of keys) next.delete(key);
+    // Anche il negozio ricordato si azzera, altrimenti il nuovo accesso lo riapplica.
+    if (keys.includes("negozio")) rememberStore(null);
+    void navigate({ search: next.toString() }, { preventScrollReset: true });
+  };
+  return (
+    <div className="-mt-2 flex flex-wrap items-center gap-2 text-sm">
+      <ul aria-label={t.orders.activeCriteria} className="flex flex-wrap items-center gap-2">
+        {query ? (
+          <CriterionChip
+            label={t.orders.searchActive(query)}
+            removeLabel={t.orders.clearSearch}
+            onRemove={searchClearable ? () => without([searchParam]) : undefined}
+          />
+        ) : null}
+        {filters.map((filter) => (
+          <CriterionChip
+            key={filter.key}
+            label={`${filter.name}: ${filter.label}`}
+            removeLabel={t.orders.removeFilter(filter.name)}
+            onRemove={() => without([filter.key])}
+          />
+        ))}
+      </ul>
+      {filters.length > 1 ? (
+        <Button variant="link" size="sm" onClick={() => without(listFilterParams)}>
+          {t.orders.resetFilters}
+        </Button>
+      ) : null}
+    </div>
   );
 }
