@@ -89,21 +89,24 @@ const sourceLinks = {
 export const guides: Record<
   Language,
   {
-    index: { title: string; metaTitle: string; description: string; lead: string };
+    /** `title` è il nome breve di percorso e menu, `heading` il titolo della pagina. */
+    index: { title: string; heading: string; metaTitle: string; description: string; lead: string };
     solutionTitle: string;
     sourcesTitle: string;
     /** Riquadro dopo «Come ti aiuta FiscalBay»: schermata degli Ordini, prova e inviti. */
     demo: { title: string; body: string; link: string; alt: string };
     start: string;
     back: string;
-    updated: (date: string) => string;
+    /** Pubblicazione e, se diversa, ultima modifica sostanziale, sotto il titolo. */
+    dates: (published: string, updated: string | null) => string;
     articles: Record<GuidePath, Guide>;
   }
 > = {
   it: {
     index: {
       title: "Guide",
-      metaTitle: "Guide | Codice Fiscale degli ordini eBay",
+      heading: "Guide sul Codice Fiscale degli acquirenti eBay",
+      metaTitle: "Guide sul Codice Fiscale degli acquirenti eBay",
       description:
         "Guide pratiche per chi vende su eBay: dove trovare il Codice Fiscale e la Partita IVA degli acquirenti, come chiederli e come usarli in fattura.",
       lead: "Risposte alle domande più comuni di chi vende su eBay sul Codice Fiscale degli acquirenti.",
@@ -118,7 +121,10 @@ export const guides: Record<
     },
     start: "Inizia gratis",
     back: "Tutte le guide",
-    updated: (date) => `Aggiornata il ${date}`,
+    dates: (published, updated) =>
+      updated
+        ? `Pubblicata il ${published} · Aggiornata il ${updated}`
+        : `Pubblicata il ${published}`,
     articles: {
       "/guide/trovare-codice-fiscale-ordini-ebay": {
         title: "Dove trovare il Codice Fiscale dell’acquirente su eBay",
@@ -450,7 +456,7 @@ export const guides: Record<
           "ProBay non funziona più? FiscalBay legge il Codice Fiscale degli acquirenti eBay dal browser, senza installare nulla. Inizia gratis.",
         lead: "Cerchi un’alternativa a ProBay per il Codice Fiscale degli acquirenti eBay? Con FiscalBay fai di più: lo leggi dal browser, senza installare nulla, insieme a Partita IVA ed export degli ordini. E inizi gratis.",
         published: "2026-11-08",
-        updated: "2026-11-08",
+        updated: "2026-11-29",
         sections: [
           {
             title: "ProBay non funziona più? Continua con FiscalBay",
@@ -462,6 +468,7 @@ export const guides: Record<
             title: "Non riesci a scaricare ProBay? Con FiscalBay non serve",
             body: [
               "FiscalBay è l’alternativa a ProBay che funziona nel browser: niente da scaricare o installare, su computer e telefono.",
+              "Su Windows, se preferisci un’app, installi FiscalBay anche dal Microsoft Store.",
             ],
           },
           {
@@ -484,7 +491,7 @@ export const guides: Record<
           notStated: "Non indicato",
           contrast: true,
           rows: [
-            ["Per iniziare", "Gratis", "0,99 € per scaricarla"],
+            ["Per iniziare", "Gratis", "Non più scaricabile dagli store"],
             ["Installazione", "Nessuna, si apre nel browser", "App da installare"],
             ["Aggiornamenti", "Continui", "Fermi da anni"],
             ["Partita IVA dell’acquirente", "Sì", "Non indicato"],
@@ -494,7 +501,7 @@ export const guides: Record<
             ["Storico degli ordini", "Fino a un anno con Pro", "Nessun dato salvato"],
             ["Assistenza", "Sì", "Nessun contatto sul sito"],
           ],
-          note: "FiscalBay è un servizio indipendente e non ha legami con ProBay.",
+          note: "Come abbiamo confrontato: per ogni voce abbiamo cercato l’app ProBay su Microsoft Store e Google Play, dove non è più disponibile, e letto il suo sito, fermo al 2023 e senza link per scaricarla né contatti. «Non indicato» vuol dire che nessuna di queste fonti ne parla. Dati verificati il 29 novembre 2026. FiscalBay è un servizio indipendente, non ha legami con ProBay e la guida non contiene link di affiliazione.",
         },
         related: {
           label: "Dove trovare il Codice Fiscale dell’acquirente su eBay",
@@ -621,7 +628,8 @@ export const guides: Record<
   en: {
     index: {
       title: "Guides",
-      metaTitle: "Guides | Tax code (Codice Fiscale) on eBay",
+      heading: "Guides on eBay buyers’ tax code (Codice Fiscale)",
+      metaTitle: "Guides on eBay buyers’ tax code (Codice Fiscale)",
       description:
         "Practical guides for eBay sellers: where to find buyers’ tax code (Codice Fiscale) and VAT number, how to ask for them and how to invoice.",
       lead: "Answers to the questions eBay sellers ask most about their buyers’ tax codes.",
@@ -636,7 +644,8 @@ export const guides: Record<
     },
     start: "Start for free",
     back: "All guides",
-    updated: (date) => `Updated ${date}`,
+    dates: (published, updated) =>
+      updated ? `Published ${published} · Updated ${updated}` : `Published ${published}`,
     articles: {
       "/guide/trovare-codice-fiscale-ordini-ebay": {
         title: "Where to find the buyer’s tax code (Codice Fiscale) on eBay",
@@ -978,7 +987,7 @@ export const guides: Record<
           "ProBay not working? FiscalBay reads eBay buyers’ tax codes (Codice Fiscale) in your browser, with nothing to install. Start for free.",
         lead: "Looking for a ProBay alternative for eBay buyers’ tax codes (Codice Fiscale)? FiscalBay does more: you read them in your browser, with nothing to install, together with VAT numbers and order exports. And you start for free.",
         published: "2026-11-08",
-        updated: "2026-11-08",
+        updated: "2026-11-29",
         sections: [
           {
             title: "ProBay not working? Carry on with FiscalBay",
@@ -990,6 +999,7 @@ export const guides: Record<
             title: "Can’t download ProBay? With FiscalBay you don’t need to",
             body: [
               "FiscalBay is the ProBay alternative that works in your browser: nothing to download or install, on computer and phone.",
+              "On Windows, if you prefer an app, you can also install FiscalBay from the Microsoft Store.",
             ],
           },
           {
@@ -1012,7 +1022,7 @@ export const guides: Record<
           notStated: "Not stated",
           contrast: true,
           rows: [
-            ["To get started", "Free", "€0.99 to download"],
+            ["To get started", "Free", "No longer available in the stores"],
             ["Installation", "None, it opens in the browser", "App to install"],
             ["Updates", "Ongoing", "Stopped years ago"],
             ["Buyer’s VAT number", "Yes", "Not stated"],
@@ -1022,7 +1032,7 @@ export const guides: Record<
             ["Order history", "Up to one year with Pro", "No data saved"],
             ["Support", "Yes", "No contact details on its website"],
           ],
-          note: "FiscalBay is an independent service with no ties to ProBay.",
+          note: "How we compared: for each item we looked for the ProBay app in the Microsoft Store and on Google Play, where it is no longer available, and read its website, last updated in 2023 and with no download links or contact details. “Not stated” means none of these sources mentions it. Data checked on 29 November 2026. FiscalBay is an independent service, has no ties to ProBay and this guide contains no affiliate links.",
         },
         related: {
           label: "Where to find the buyer’s tax code (Codice Fiscale) on eBay",

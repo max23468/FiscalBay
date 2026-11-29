@@ -174,13 +174,13 @@ export function llms(origin: string) {
  * con il testo della pagina, non a ogni rilascio. Le guide portano la propria data.
  */
 const pageUpdates: Record<(typeof sitemapPages)[number], string> = {
-  "/": "2026-11-06",
-  "/funzionalita": "2026-11-06",
-  "/prezzi": "2026-11-06",
-  "/sicurezza": "2026-11-06",
-  "/faq": "2026-11-06",
+  "/": "2026-11-29",
+  "/funzionalita": "2026-11-29",
+  "/prezzi": "2026-11-29",
+  "/sicurezza": "2026-11-29",
+  "/faq": "2026-11-29",
   "/supporto": "2026-11-03",
-  "/guide": "2026-11-08",
+  "/guide": "2026-11-29",
   ...Object.fromEntries(guidePaths.map((path) => [path, guides.it.articles[path].updated])),
 } as Record<(typeof sitemapPages)[number], string>;
 
