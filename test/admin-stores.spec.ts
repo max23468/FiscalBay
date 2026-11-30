@@ -35,6 +35,7 @@ import { confirmStoreTransfer, prepareStoreTransfer } from "../app/domain/store-
 import { listStores, resumeStore, setAdminPause } from "../app/domain/stores.server";
 import {
   claimStoreLinkSession,
+  ebayStoreScopes,
   startStoreLink as beginLink,
 } from "../app/integrations/ebay/store-link.server";
 import { action as exportAction } from "../app/routes/order-export";
@@ -76,6 +77,15 @@ describe("negozi con problemi", () => {
     const { rows } = await listAllStores(env.DB, { problems: true }, at(now));
     expect(rows.map((row) => row.id).toSorted()).toEqual(["s-dettagli", "s-senza-consenso"]);
     expect((await consoleSummary(env.DB, at(now))).stores).toEqual({ active: 2, problems: 2 });
+    // Il consenso precedente agli scope nuovi è da aggiornare: il negozio legge ed è attivo.
+    const all = await listAllStores(env.DB, {}, at(now));
+    expect(all.rows.find((row) => row.id === "s-ok")?.consent).toBe("update");
+    await env.DB.prepare("UPDATE ebay_store_credentials SET scopes = ? WHERE store_id = 's-ok'")
+      .bind(ebayStoreScopes.join(" "))
+      .run();
+    expect(
+      (await listAllStores(env.DB, {}, at(now))).rows.find((row) => row.id === "s-ok")?.consent,
+    ).toBe("valid");
   });
 });
 

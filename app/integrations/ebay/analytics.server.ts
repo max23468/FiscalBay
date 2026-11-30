@@ -1,48 +1,51 @@
 import { z } from "zod";
 
 import type { EbayEnvironment } from "../../view-models";
-import { upstreamJson } from "../http.server";
-import { applicationToken, ebayConfiguration } from "./environment.server";
+import { applicationToken, ebayConfiguration, type EbayAccess } from "./environment.server";
+import { graphqlRequest } from "./graphql.server";
 
 /**
- * Quote delle API eBay dell'applicazione (D188), lette da `getRateLimits` della Developer Analytics
- * API con il token dell'applicazione: nessun token di un venditore e nessuna chiamata per conto dei
- * negozi. Ogni lettura ha un'attesa propria, più breve di quella delle letture.
+ * Quote e soglie di trasferimento dei dati dell'applicazione dalla App Insights API (D348), con il
+ * token dell'applicazione: nessun token di un venditore e nessuna chiamata per conto dei negozi.
+ * Ogni lettura ha un'attesa propria, più breve di quella delle letture.
  */
 
 const timeoutMs = 8_000;
 
-/** API lette: Trading e Fulfillment, le sole che FiscalBay chiama per i negozi. */
-export const quotaApis = [
-  { context: "tradingapi", name: null },
-  { context: "sell", name: "fulfillment" },
-] as const;
-
-const rateSchema = z.object({
+const windowSchema = z.object({
   count: z.number().int().nonnegative().optional(),
   limit: z.number().int().nonnegative(),
   remaining: z.number().int().optional(),
-  reset: z.string().max(64).optional(),
+  resetAt: z.string().max(64).optional(),
   timeWindow: z.number().int().positive(),
 });
 
-const responseSchema = z.object({
-  rateLimits: z
-    .array(
-      z.object({
-        apiContext: z.string().max(64),
-        apiName: z.string().max(128),
-        apiVersion: z.string().max(32).optional(),
-        resources: z
-          .array(
-            z.object({ name: z.string().max(200), rates: z.array(rateSchema).max(10) }).loose(),
-          )
-          .max(500)
-          .default([]),
-      }),
-    )
-    .max(100)
-    .default([]),
+const rateLimitsQuery = `query ApplicationRateLimits {
+  applicationApiRateLimits {
+    apiRateLimits {
+      apiContext
+      apiName
+      rateLimitTarget
+      rates { timeWindow resetAt ... on RateLimitWindowByCount { count limit remaining } }
+    }
+  }
+}`;
+
+const rateLimitsSchema = z.object({
+  applicationApiRateLimits: z
+    .object({
+      apiRateLimits: z
+        .array(
+          z.object({
+            apiContext: z.string().max(64),
+            apiName: z.string().max(128),
+            rateLimitTarget: z.string().max(200),
+            rates: z.array(z.unknown()).max(10),
+          }),
+        )
+        .max(1000),
+    })
+    .nullish(),
 });
 
 export type ApiRate = {
@@ -68,9 +71,9 @@ export type ApiQuota = {
   rates: ApiRate[];
 };
 
-function rate(value: z.infer<typeof rateSchema>): ApiRate {
+function rate(value: z.infer<typeof windowSchema>): ApiRate {
   const used = value.count ?? Math.max(0, value.limit - (value.remaining ?? value.limit));
-  const reset = value.reset && !Number.isNaN(Date.parse(value.reset)) ? value.reset : null;
+  const reset = value.resetAt && !Number.isNaN(Date.parse(value.resetAt)) ? value.resetAt : null;
   return {
     limit: value.limit,
     used,
@@ -88,37 +91,148 @@ function apiLabel(context: string, name: string) {
   return `${context}.${name}`;
 }
 
-/** Quote dell'ambiente indicato, una riga per API e chiamata. */
+/** Accesso dell'applicazione all'ambiente, per le letture GraphQL senza un negozio. */
+async function applicationAccess(
+  env: Env,
+  environment: EbayEnvironment,
+  fetcher: typeof fetch,
+): Promise<EbayAccess> {
+  const configuration = ebayConfiguration(env, environment);
+  const accessToken = await applicationToken(configuration, fetcher, { timeoutMs });
+  return { fetcher, configuration, accessToken };
+}
+
+/**
+ * Quote dell'ambiente indicato, una riga per API e chiamata. Le finestre senza un conteggio non
+ * sono quote di chiamate e restano fuori.
+ */
 export async function readApiQuotas(
   env: Env,
   environment: EbayEnvironment,
   fetcher: typeof fetch,
 ): Promise<ApiQuota[]> {
-  const configuration = ebayConfiguration(env, environment);
-  const options = { timeoutMs, maxBytes: 262_144 };
-  const token = await applicationToken(configuration, fetcher, { timeoutMs });
-  const responses = await Promise.all(
-    quotaApis.map((api) => {
-      const url = new URL(`${configuration.apiOrigin}/developer/analytics/v1_beta/rate_limit/`);
-      url.searchParams.set("api_context", api.context);
-      if (api.name) url.searchParams.set("api_name", api.name);
-      return upstreamJson(
-        fetcher,
-        url.toString(),
-        responseSchema,
-        { headers: { authorization: `Bearer ${token}` } },
-        options,
-      );
+  const access = await applicationAccess(env, environment, fetcher);
+  const data = await graphqlRequest(
+    access,
+    "ApplicationRateLimits",
+    rateLimitsQuery,
+    {},
+    rateLimitsSchema,
+  );
+  return (data.applicationApiRateLimits?.apiRateLimits ?? []).map((limit) => ({
+    environment,
+    api: apiLabel(limit.apiContext, limit.apiName),
+    resource: limit.rateLimitTarget,
+    rates: limit.rates.flatMap((value) => {
+      const parsed = windowSchema.safeParse(value);
+      return parsed.success ? [rate(parsed.data)] : [];
     }),
+  }));
+}
+
+const thresholdsQuery = `query BulkDataThresholds {
+  bulkDataTransferThresholds {
+    thresholds {
+      region
+      policyFramework
+      policyVersion
+      window { aggregationWindowStartsAt aggregationWindowEndsAt }
+      metrics { dataCategory thresholdStatus thresholdPercentage thresholdLimit currentCount }
+    }
+  }
+}`;
+
+const thresholdsSchema = z.object({
+  bulkDataTransferThresholds: z
+    .object({
+      thresholds: z
+        .array(
+          z.object({
+            region: z.string().min(1).max(16),
+            policyFramework: z.string().min(1).max(64),
+            policyVersion: z.string().max(32).nullish(),
+            window: z.object({
+              aggregationWindowStartsAt: z.iso.datetime(),
+              aggregationWindowEndsAt: z.iso.datetime(),
+            }),
+            metrics: z
+              .array(
+                z.object({
+                  dataCategory: z.string().min(1).max(128),
+                  thresholdStatus: z.string(),
+                  thresholdPercentage: z.number().nonnegative(),
+                  thresholdLimit: z.number().int().nonnegative(),
+                  currentCount: z.number().int().nonnegative(),
+                }),
+              )
+              .max(50),
+          }),
+        )
+        .max(50),
+    })
+    .nullish(),
+});
+
+/** Soglia vicina o raggiunta, nella forma della notifica `BULK_DATA_TRANSFER_THRESHOLD`. */
+export type BulkDataReading = {
+  policyFramework: string;
+  policyVersion?: string;
+  region: string;
+  window: { aggregationWindowStart: string; aggregationWindowEnd: string };
+  metricData: Array<{
+    metricDataType: string;
+    thresholdStatus: "WARNING" | "REACHED";
+    thresholdPercentage: number;
+    thresholdLimit: number;
+    currentCount: number;
+  }>;
+};
+
+/**
+ * Soglie della Bulk Data Transfer Policy dell'ambiente con almeno una categoria vicina o oltre il
+ * limite; le categorie nella norma restano fuori, come nelle notifiche di eBay.
+ */
+export async function readBulkDataThresholds(
+  env: Env,
+  environment: EbayEnvironment,
+  fetcher: typeof fetch,
+): Promise<BulkDataReading[]> {
+  const access = await applicationAccess(env, environment, fetcher);
+  const data = await graphqlRequest(
+    access,
+    "BulkDataThresholds",
+    thresholdsQuery,
+    {},
+    thresholdsSchema,
   );
-  return responses.flatMap((response) =>
-    response.rateLimits.flatMap((limit) =>
-      limit.resources.map((resource) => ({
-        environment,
-        api: apiLabel(limit.apiContext, limit.apiName),
-        resource: resource.name,
-        rates: resource.rates.map(rate),
-      })),
-    ),
-  );
+  return (data.bulkDataTransferThresholds?.thresholds ?? []).flatMap((threshold) => {
+    const metricData = threshold.metrics.flatMap((metric): BulkDataReading["metricData"] => {
+      const status = metric.thresholdStatus;
+      return status === "WARNING" || status === "REACHED"
+        ? [
+            {
+              metricDataType: metric.dataCategory,
+              thresholdStatus: status,
+              thresholdPercentage: metric.thresholdPercentage,
+              thresholdLimit: metric.thresholdLimit,
+              currentCount: metric.currentCount,
+            },
+          ]
+        : [];
+    });
+    return metricData.length
+      ? [
+          {
+            policyFramework: threshold.policyFramework,
+            ...(threshold.policyVersion ? { policyVersion: threshold.policyVersion } : {}),
+            region: threshold.region,
+            window: {
+              aggregationWindowStart: threshold.window.aggregationWindowStartsAt,
+              aggregationWindowEnd: threshold.window.aggregationWindowEndsAt,
+            },
+            metricData,
+          },
+        ]
+      : [];
+  });
 }

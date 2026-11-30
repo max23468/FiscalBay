@@ -1,5 +1,10 @@
 import { logFailure } from "../errors";
-import { readApiQuotas, type ApiRate } from "../integrations/ebay/analytics.server";
+import {
+  readApiQuotas,
+  readBulkDataThresholds,
+  type ApiRate,
+  type BulkDataReading,
+} from "../integrations/ebay/analytics.server";
 import { ebayConfiguration, sandboxAvailable } from "../integrations/ebay/environment.server";
 import type { EbayNotification } from "../integrations/ebay/notifications.server";
 import type { EbayEnvironment } from "../view-models";
@@ -210,7 +215,9 @@ export async function readEbayQuotas(
         const own = await ownCalls(env.DB, origin, now);
         const rows = (await readApiQuotas(env, environment, fetcher)).flatMap((quota) => {
           const row = quotaRow(quota.api, quota.resource, quota.rates, alertShare);
-          if (!row) return [];
+          // App Insights restituisce ogni API dell'applicazione: restano quelle che FiscalBay usa
+          // e quelle con una quota consumata nella finestra, anche se condivisa con altre chiamate.
+          if (!row || (!row.used && row.rate.consumed === 0)) return [];
           // Fulfillment conta tutte le risorse dell'ordine come una sola chiamata.
           const counted = row.used
             ? (own.get(row.api === "Fulfillment" ? "order" : callName(row.resource)) ?? 0)
@@ -238,6 +245,14 @@ export async function readEbayQuotas(
         ...(await anomalyStatements(env.DB, quotas, now)),
         ...quotaUsageStatements(env.DB, origin, quotas.rows, now),
       ]);
+      // Le soglie di trasferimento dei dati vicine o raggiunte aprono la stessa anomalia della
+      // notifica eBay, anche prima che eBay la invii. Una lettura non riuscita non cambia nulla.
+      try {
+        for (const threshold of await readBulkDataThresholds(env, environment, fetcher))
+          await recordBulkDataThreshold(env.DB, environment, threshold, now);
+      } catch (error) {
+        logFailure({ error, operation: "admin" });
+      }
       return quotas;
     }),
   );
@@ -256,10 +271,9 @@ export async function quotaAnomalies(db: D1Database, now = new Date()): Promise<
   return results;
 }
 
-type BulkDataThreshold = Extract<
-  EbayNotification,
-  { topic: "BULK_DATA_TRANSFER_THRESHOLD" }
->["notification"]["data"];
+type BulkDataThreshold =
+  | Extract<EbayNotification, { topic: "BULK_DATA_TRANSFER_THRESHOLD" }>["notification"]["data"]
+  | BulkDataReading;
 
 /**
  * Soglia della Bulk Data Transfer Policy notificata da eBay: un'anomalia per ambiente, regione,

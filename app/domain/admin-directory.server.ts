@@ -1,3 +1,4 @@
+import { ebayStoreScopes } from "../integrations/ebay/store-link.server";
 import { stripeEnvironment } from "../integrations/stripe.server";
 import { adminPageSize } from "../limits";
 import { activeCoverageSql } from "./grants.server";
@@ -289,7 +290,8 @@ export type StoreRow = {
   linkedAt: string;
   disconnected: boolean;
   removed: boolean;
-  consent: "valid" | "rejected" | "expired" | "none";
+  /** `update`: consenso valido con gli scope di prima della 2.1, da ricollegare (D349). */
+  consent: "valid" | "update" | "rejected" | "expired" | "none";
   pauses: string[];
   lastSuccessAt: string | null;
   failures: number;
@@ -307,7 +309,8 @@ const storeHealthSql = (
   at: string,
 ) => `s.disconnected_at IS NOT NULL AS disconnected, s.data_deleted_at IS NOT NULL AS removed,
   CASE WHEN c.store_id IS NULL THEN 'none' WHEN c.rejected_at IS NOT NULL THEN 'rejected'
-    WHEN c.refresh_expires_at <= ${at} THEN 'expired' ELSE 'valid' END AS consent,
+    WHEN c.refresh_expires_at <= ${at} THEN 'expired'
+    WHEN c.scopes IS NOT '${ebayStoreScopes.join(" ")}' THEN 'update' ELSE 'valid' END AS consent,
   (SELECT COUNT(*) FROM (SELECT ok FROM sync_runs r WHERE r.store_id = s.id
     ORDER BY started_at DESC, id DESC LIMIT 2) WHERE ok = 0) AS failures,
   (SELECT COUNT(*) FROM order_source_refs r WHERE r.store_id = s.id
@@ -315,11 +318,11 @@ const storeHealthSql = (
 
 /**
  * Negozio con un problema, sulle colonne di `storeHealthSql`: ancora collegato, con il consenso non
- * valido, due letture fallite di seguito o dettagli non riusciti. Vale per l'elenco e per il
- * conteggio della panoramica.
+ * valido, due letture fallite di seguito o dettagli non riusciti. Un consenso da aggiornare legge
+ * ancora: non è un problema. Vale per l'elenco e per il conteggio della panoramica.
  */
 const storeProblemSql = `(NOT removed AND NOT disconnected
-  AND (failures = 2 OR detailErrors > 0 OR consent <> 'valid'))`;
+  AND (failures = 2 OR detailErrors > 0 OR consent NOT IN ('valid', 'update')))`;
 
 /** Negozi di tutti gli spazi, eventualmente soltanto quelli con un problema delle letture. */
 export async function listAllStores(
@@ -398,7 +401,8 @@ export async function consoleSummary(db: D1Database, now = new Date()): Promise<
         WHERE coverage IS NOT NULL GROUP BY coverage`)
       .bind(at),
     db
-      .prepare(`SELECT SUM(NOT removed AND NOT disconnected AND consent = 'valid' AND NOT paused)
+      .prepare(`SELECT SUM(NOT removed AND NOT disconnected AND consent IN ('valid', 'update')
+               AND NOT paused)
             AS active,
           SUM(${storeProblemSql}) AS problems
         FROM (SELECT ${storeHealthSql("?1")},

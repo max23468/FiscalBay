@@ -555,26 +555,27 @@ describe("viste", () => {
         },
       ],
     });
-    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+    // Quote della App Insights API; nessuna soglia di trasferimento dei dati in lettura.
+    const limit = (apiContext: string, apiName: string, quota: ReturnType<typeof daily>) => ({
+      apiContext,
+      apiName,
+      rateLimitTarget: quota.name,
+      rates: quota.rates.map(({ reset, ...rate }) => ({ ...rate, resetAt: reset })),
+    });
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input instanceof Request ? input.url : input));
       if (url.pathname.endsWith("/oauth2/token")) return Response.json({ access_token: "app" });
       return Response.json({
-        rateLimits:
-          url.searchParams.get("api_context") === "tradingapi"
-            ? [
-                {
-                  apiContext: "tradingapi",
-                  apiName: "TradingAPI",
-                  resources: [daily("GetOrders", 4000)],
-                },
-              ]
-            : [
-                {
-                  apiContext: "sell",
-                  apiName: "fulfillment",
-                  resources: [daily("sell.fulfillment.order", 10)],
-                },
-              ],
+        data: String(init?.body).includes("BulkDataThresholds")
+          ? { bulkDataTransferThresholds: { thresholds: [] } }
+          : {
+              applicationApiRateLimits: {
+                apiRateLimits: [
+                  limit("tradingapi", "TradingAPI", daily("GetOrders", 4000)),
+                  limit("sell", "fulfillment", daily("sell.fulfillment.order", 10)),
+                ],
+              },
+            },
       });
     }) as unknown as typeof fetch;
     await recordBulkDataThreshold(env.DB, "production", {

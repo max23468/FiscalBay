@@ -130,7 +130,7 @@ function StoreState({ row }: { row: StoreRow }) {
     ? (["neutral", l.storeState.removed] as const)
     : row.disconnected
       ? (["neutral", l.storeState.disconnected] as const)
-      : row.consent !== "valid"
+      : row.consent !== "valid" && row.consent !== "update"
         ? (["warning", l.storeState.reconnect] as const)
         : row.pauses.length > 0
           ? ([
@@ -147,6 +147,9 @@ function StoreState({ row }: { row: StoreRow }) {
         {label}
       </StatusBadge>
       {row.syncing ? <StatusBadge tone="info">{t.stores.syncing}</StatusBadge> : null}
+      {row.consent === "update" && !row.removed && !row.disconnected ? (
+        <StatusBadge tone="info">{t.stores.consent.update}</StatusBadge>
+      ) : null}
     </span>
   );
 }
@@ -179,7 +182,11 @@ export function StoresView({
           t.workspace.actions,
         ]}
         rows={rows.map((row) => {
-          const actions = storeActions(row.consent === "valid", row.pauses, row.detailErrors);
+          const actions = storeActions(
+            row.consent === "valid" || row.consent === "update",
+            row.pauses,
+            row.detailErrors,
+          );
           return {
             key: row.id,
             cells: [
