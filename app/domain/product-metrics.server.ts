@@ -5,6 +5,7 @@ import { dayMilliseconds } from "../time";
 import { renewingSubscriptionStatuses } from "./billing-subscriptions.server";
 import { activeCoverageSql, activeEntitlementSql, entitlementInForce } from "./grants.server";
 import { dormantSyncMinutes } from "./order-sync.server";
+import { signupOpenings } from "./signup-openings.server";
 import { sqlList } from "./sql.server";
 import { dormantWorkspaceSql } from "./store-state.server";
 
@@ -362,8 +363,9 @@ export async function productMetrics(env: Env, days: MetricWindow, now = new Dat
   const to = now.toISOString();
   const from = new Date(now.getTime() - days * dayMilliseconds).toISOString();
   // La dimensione del database arriva con i metadati di qualsiasi lettura.
-  const [cohort, money, ops, size] = await Promise.all([
+  const [cohort, openings, money, ops, size] = await Promise.all([
     funnel(env.DB, from, to),
+    signupOpenings(env.DB, days, to),
     commerce(env, from, to),
     operations(env.DB, from, to),
     env.DB.prepare("SELECT 1").run(),
@@ -371,6 +373,7 @@ export async function productMetrics(env: Env, days: MetricWindow, now = new Dat
   return {
     window: { days, from, to, options: metricWindows },
     funnel: cohort,
+    signupOpenings: openings,
     commerce: money,
     ...ops,
     capacity: {

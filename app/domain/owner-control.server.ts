@@ -531,12 +531,19 @@ async function exitsPanel(env: Env, now: Date): Promise<Panel> {
 async function metricsPanel(env: Env, days: MetricWindow, now: Date): Promise<Panel> {
   const metrics = await productMetrics(env, days, now);
   const m = t.metrics;
-  const { funnel, commerce, reads, lag, spaces, freeQuota, capacity } = metrics;
+  const { funnel, signupOpenings, commerce, reads, lag, spaces, freeQuota, capacity } = metrics;
   const megabytes = (bytes: number) => `${Math.round(bytes / 1024 ** 2)} MB`;
   return {
     title: `${copy.views.metriche} · ${copy.metrics.window(days)}`,
     lead: m.funnelNote,
     sections: [
+      {
+        title: m.signupOpenings(signupOpenings.days),
+        rows: signupOpenings.counts.map(({ source, count }) => [
+          m.openingSources[source],
+          String(count),
+        ]),
+      },
       {
         title: m.funnel,
         rows: funnel.steps.map((step) => [

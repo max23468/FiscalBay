@@ -380,7 +380,7 @@ export const moduleAreas = [
   ],
   [/^app\/components\/language-switch\.tsx$/u, ["auth", "public"]],
   [
-    /^app\/(?:signup-source\.ts|arrival-source\.server\.ts|domain\/signup-sources\.server\.ts)$/u,
+    /^app\/(?:signup-source\.ts|arrival-source\.server\.ts|domain\/signup-(?:sources|openings)\.server\.ts)$/u,
     ["auth", "public"],
   ],
   [

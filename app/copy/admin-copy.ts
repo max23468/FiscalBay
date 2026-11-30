@@ -662,6 +662,8 @@ const it = {
     days: (days: number) => `${days} giorni`,
     range: (from: string, to: string) => `Dal ${from} al ${to}`,
     funnel: "Primi passi",
+    signupOpenings: (days: number) => `Aperture di «Crea account» · ${days} giorni UTC`,
+    openingSources: { home: "Home", guide: "Guide", demo: "Demo" },
     funnelNote:
       "Account registrati nella finestra, admin esclusi. Ogni passaggio conta soltanto chi ha raggiunto la sua base.",
     step: "Passaggio",
@@ -1429,6 +1431,8 @@ const en: AdminCopy = {
     days: (days: number) => `${days} days`,
     range: (from: string, to: string) => `From ${from} to ${to}`,
     funnel: "First steps",
+    signupOpenings: (days: number) => `Create account views · ${days} UTC days`,
+    openingSources: { home: "Home", guide: "Guides", demo: "Demo" },
     funnelNote:
       "Accounts registered in the window, admins excluded. Each step counts only those who reached its base.",
     step: "Step",

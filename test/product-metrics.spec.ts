@@ -8,6 +8,7 @@ import {
   productMetrics,
   syncDailyRetentionDays,
 } from "../app/domain/product-metrics.server";
+import { recordSignupOpening, signupOpeningSource } from "../app/domain/signup-openings.server";
 import { loader as adminLoader } from "../app/routes/admin";
 import { action as pageTiming } from "../app/routes/page-timing";
 import { verifiedSession } from "./fixtures/account-fixtures";
@@ -521,6 +522,48 @@ describe("KPI della console", () => {
       errorRate: 0.5,
       days: 3,
     });
+  });
+
+  it("conta le aperture per pagina precedente e conserva soltanto trenta giorni UTC", async () => {
+    const origin = "https://fiscalbay.example.invalid";
+    for (const [referer, source] of [
+      [`${origin}/?via=github`, "home"],
+      [`${origin}/en/guides/find-tax-code-ebay-orders`, "guide"],
+      [`${origin}/demo/ordini`, "demo"],
+      [`${origin}/accesso`, null],
+      ["https://other.example.invalid/demo/ordini", null],
+      ["", null],
+    ] as const) {
+      const request = new Request(`${origin}/accesso?registrati&via=github%3A%2F`, {
+        headers: { referer },
+      });
+      expect(signupOpeningSource(request)).toBe(source);
+    }
+    await Promise.all([
+      recordSignupOpening(env.DB, "home", new Date(clock)),
+      recordSignupOpening(env.DB, "home", new Date(clock)),
+      recordSignupOpening(env.DB, "guide", new Date(before(7))),
+      recordSignupOpening(env.DB, "demo", new Date(before(29))),
+      recordSignupOpening(env.DB, "demo", new Date(before(30))),
+      recordSignupOpening(env.DB, "/accesso", new Date(clock)),
+    ]);
+    const counts = (home: number, guide: number, demo: number) => [
+      { source: "home", count: home },
+      { source: "guide", count: guide },
+      { source: "demo", count: demo },
+    ];
+    expect((await productMetrics(env, 7)).signupOpenings).toEqual({
+      days: 7,
+      counts: counts(2, 0, 0),
+    });
+    expect((await productMetrics(env, 90)).signupOpenings).toEqual({
+      days: 30,
+      counts: counts(2, 1, 1),
+    });
+    await purgeExpiredRecords(env.DB, new Date(clock));
+    expect(await env.DB.prepare("SELECT sum(count) AS total FROM signup_openings").first()).toEqual(
+      { total: 4 },
+    );
   });
 
   it("elimina gli aggregati oltre novanta giorni e i biglietti scaduti", async () => {

@@ -151,13 +151,21 @@ test("dalla Guida la demo mostra gli Ordini di esempio e porta la provenienza al
 });
 
 for (const width of [390, 1440]) {
-  test(`dalla spiegazione nella guida principale al modulo di iscrizione a ${width} px`, async ({
+  test(`dalla home alla guida principale, alla demo e all'iscrizione a ${width} px`, async ({
     page,
     browserErrors,
   }) => {
     const guide = "/guide/trovare-codice-fiscale-ordini-ebay";
     await page.setViewportSize({ width, height: 844 });
-    await page.goto(`${guide}?via=github`);
+    await page.goto("/?via=github");
+    const guideLink = page.getByRole("link", {
+      name: "Dove trovare il Codice Fiscale dell’acquirente eBay",
+      exact: true,
+    });
+    await expect(guideLink).toHaveCount(1);
+    await expect(guideLink).toBeInViewport();
+    await guideLink.click();
+    await expect(page).toHaveURL(new RegExp(`${guide}$`, "u"));
     const article = page.getByRole("article");
     const invite = article.getByRole("link", { name: "Guarda la demo", exact: true });
     await expect(invite).toHaveCount(1);
@@ -179,13 +187,41 @@ for (const width of [390, 1440]) {
     const signUp = page.getByRole("link", { name: "Inizia gratis" });
     await expect(signUp).toHaveAttribute(
       "href",
-      `/accesso?registrati&via=${encodeURIComponent(`github:${guide}`)}`,
+      `/accesso?registrati&via=${encodeURIComponent("github:/")}`,
+    );
+    const opening = page.waitForResponse(
+      (response) =>
+        response.request().postData()?.includes("intent=apertura-registrazione") === true,
     );
     await signUp.click();
     await expect(page.getByRole("tabpanel", { name: "Crea account" })).toBeVisible();
+    const counted = await opening;
+    expect(counted.status()).toBe(204);
+    expect(counted.request().postData()).toBe("intent=apertura-registrazione&origine=demo");
     expect(browserErrors).toEqual([]);
   });
 }
+
+test("distingue le aperture dirette del modulo da home e guide", async ({ page }) => {
+  for (const [path, source] of [
+    ["/", "home"],
+    ["/guide/trovare-codice-fiscale-ordini-ebay", "guide"],
+  ] as const) {
+    await page.goto(path);
+    const opening = page.waitForResponse(
+      (response) =>
+        response.request().postData()?.includes("intent=apertura-registrazione") === true,
+    );
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: "Inizia gratis", exact: true })
+      .first()
+      .click();
+    const counted = await opening;
+    expect(counted.status()).toBe(204);
+    expect(counted.request().postData()).toBe(`intent=apertura-registrazione&origine=${source}`);
+  }
+});
 
 test("il documento di ogni pagina resta entro il peso previsto", async ({ request }) => {
   const budgets = [

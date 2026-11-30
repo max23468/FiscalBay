@@ -191,6 +191,7 @@ const textLink = "font-medium text-primary underline-offset-[0.25em] hover:under
 export default function Site({ loaderData }: Route.ComponentProps) {
   const { language, signedIn, copy: t } = loaderData;
   const site = useCopy().t.site;
+  const introGuide = t.guideLinks.find((link) => link.afterIntro);
   const primary = signedIn
     ? { href: `${localizedPath(language)}?${visitParam}=0`, label: site.openApp }
     : { href: `${localizedPath(language, accessPath)}?registrati`, label: site.start };
@@ -217,7 +218,17 @@ export default function Site({ loaderData }: Route.ComponentProps) {
             <h1 className="text-4xl leading-tight font-semibold text-balance sm:text-5xl">
               {t.hero}
             </h1>
-            <p className="text-lg leading-relaxed text-pretty text-white/80">{t.body}</p>
+            <div className="grid gap-2">
+              <p className="text-lg leading-relaxed text-pretty text-white/80">{t.body}</p>
+              {introGuide ? (
+                <a
+                  href={localizedPath(language, introGuide.path)}
+                  className="w-fit font-medium text-white underline underline-offset-4"
+                >
+                  {introGuide.label}
+                </a>
+              ) : null}
+            </div>
             <div className="flex flex-wrap gap-3">
               {/* Alti quanto il badge dello Store (44 px), che su Windows sta nella stessa riga. */}
               <a
@@ -302,11 +313,13 @@ export default function Site({ loaderData }: Route.ComponentProps) {
             <a href={localizedPath(language, comparisonGuidePath)} className={textLink}>
               {t.comparisonLink}
             </a>
-            {t.guideLinks.map((link) => (
-              <a key={link.path} href={localizedPath(language, link.path)} className={textLink}>
-                {link.label}
-              </a>
-            ))}
+            {t.guideLinks
+              .filter((link) => !link.afterIntro)
+              .map((link) => (
+                <a key={link.path} href={localizedPath(language, link.path)} className={textLink}>
+                  {link.label}
+                </a>
+              ))}
           </div>
         </div>
       </section>
