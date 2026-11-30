@@ -38,6 +38,7 @@ Modifiche rilevanti di FiscalBay 2.x. Le versioni `rc` sono release candidate in
 - **Link alle guide.** Home, Prezzi, FAQ e Funzionalità portano alle guide su dove trovare il Codice Fiscale, sul Codice Fiscale non visibile, sulla fattura elettronica e sull'alternativa a ProBay.
 - **Guide e FAQ.** Ogni guida mostra la data di pubblicazione e, se diversa, quella dell'ultimo aggiornamento. Il confronto con ProBay spiega come è stato fatto e quando, e dice che ProBay non si scarica più dagli store. Le domande delle FAQ sono titoli e una nuova domanda spiega che FiscalBay si apre dal browser e si installa anche dal Microsoft Store.
 - **Dati strutturati.** L'organizzazione cita la scheda del Microsoft Store; home e Prezzi descrivono FiscalBay come la stessa applicazione, per il web e per Windows.
+- **Demo nella guida al Codice Fiscale.** Nella guida italiana «Dove trovare il Codice Fiscale», puoi aprire gli ordini di esempio senza registrarti subito dopo la spiegazione di come i servizi collegati leggono il dato da eBay.
 
 ## [2.0.11] - 2026-11-20
 
