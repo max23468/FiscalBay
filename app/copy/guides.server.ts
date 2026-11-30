@@ -6,6 +6,7 @@ import type { Language } from "../i18n";
 export interface GuideSection {
   title: string;
   body: readonly string[];
+  demoNote?: string;
 }
 
 /** Pagina ufficiale che conferma un'affermazione della guida. */
@@ -150,6 +151,7 @@ export const guides: Record<
             body: [
               "eBay tiene il Codice Fiscale insieme ai dati dell’ordine e lo passa ai servizi che colleghi al tuo negozio, se dai il consenso. Il collegamento è in sola lettura, quindi il servizio vede gli ordini ma non può modificare niente del tuo account.",
             ],
+            demoNote: "Nella demo trovi ordini di esempio, senza registrarti.",
           },
           {
             title: "Come farlo indicare agli acquirenti",
