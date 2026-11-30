@@ -240,6 +240,54 @@ describe("contratto Fulfillment senza persistenza", () => {
     listingMarketplaceId,
   });
 
+  it("legge i dati economici nella valuta dell'ordine senza bloccare l'ordine", () => {
+    const eur = (value: string) => ({ value, currency: "EUR" });
+    const tax = (taxType: string, value: string) => ({ taxType, amount: eur(value) });
+    const amounts = (overrides: Record<string, unknown>) => observe(order(overrides)).amounts;
+    expect(
+      amounts({
+        pricingSummary: { total: eur("12.34"), deliveryCost: eur("4.90") },
+        totalMarketplaceFee: eur("1.60"),
+        paymentSummary: {
+          totalDueSeller: eur("12.34"),
+          refunds: [
+            { refundStatus: "REFUNDED", amount: eur("2.00") },
+            { refundStatus: "PENDING", amount: eur("9.00") },
+          ],
+        },
+        lineItems: [
+          { ...item("EBAY_IT"), ebayCollectAndRemitTaxes: [tax("VAT", "2.22")] },
+          {
+            ...item("EBAY_IT"),
+            lineItemId: "altra",
+            ebayCollectAndRemitTaxes: [tax("GST", "0.10"), tax("ELECTRONIC_RECYCLING_FEE", "5")],
+          },
+        ],
+      }),
+    ).toEqual({
+      shippingMinor: 490,
+      marketplaceFeeMinor: 160,
+      ebayTaxMinor: 232,
+      refundedMinor: 200,
+      dueSellerMinor: 1234,
+    });
+    // Un importo in un'altra valuta o illeggibile resta vuoto, anche dentro una somma.
+    expect(
+      amounts({
+        pricingSummary: { total: eur("12.34"), deliveryCost: { value: "4.90", currency: "USD" } },
+        totalMarketplaceFee: { value: "uno", currency: "EUR" },
+        paymentSummary: { refunds: [{ refundStatus: "REFUNDED", amount: eur("1.234") }] },
+        lineItems: [{ ...item("EBAY_IT"), ebayCollectAndRemitTaxes: [tax("VAT", "x")] }],
+      }),
+    ).toEqual({
+      shippingMinor: null,
+      marketplaceFeeMinor: null,
+      ebayTaxMinor: null,
+      refundedMinor: null,
+      dueSellerMinor: null,
+    });
+  });
+
   it("mappa importi esatti, buyer, destinatario e articoli, escludendo campi fiscali non richiesti", () => {
     const address = { addressLine1: "Via Sintetica", countryCode: "IT" };
     const payload = order({
@@ -285,6 +333,14 @@ describe("contratto Fulfillment senza persistenza", () => {
       lastModifiedTime: created,
       marketplaceId: "EBAY_IT",
       total: { minor: 1234, currency: "EUR" },
+      // Senza dati economici restano vuoti; IVA eBay e rimborsi assenti valgono zero.
+      amounts: {
+        shippingMinor: null,
+        marketplaceFeeMinor: null,
+        ebayTaxMinor: 0,
+        refundedMinor: 0,
+        dueSellerMinor: null,
+      },
       paymentStatus: "PAID",
       fulfillmentStatus: "FULFILLED",
       cancelStatus: "NONE_REQUESTED",

@@ -56,6 +56,15 @@ function previewRecords(
       .join(" | ");
   const address = order.billingAddress;
   const total = minorToDecimal(order.totalMinor, order.currency);
+  const amount = (value: number | null | undefined) =>
+    value === null || value === undefined ? "" : minorToDecimal(value, order.currency);
+  const economics = {
+    shippingCost: amount(order.amounts?.shippingMinor),
+    fees: amount(order.amounts?.marketplaceFeeMinor),
+    ebayVat: amount(order.amounts?.ebayTaxMinor),
+    refunds: amount(order.amounts?.refundedMinor),
+    net: amount(order.amounts?.netMinor),
+  };
   const common = {
     order: order.ebayOrderId,
     date: exportDateTime(order.createdAt, timeZone),
@@ -101,6 +110,7 @@ function previewRecords(
         quantity: String(order.items.reduce((sum, item) => sum + item.quantity, 0)),
         itemTotal: "",
         total,
+        ...economics,
       },
     ];
   return order.items.map((item, index) => ({
@@ -110,6 +120,9 @@ function previewRecords(
     quantity: String(item.quantity),
     itemTotal: item.totalMinor === null ? "" : minorToDecimal(item.totalMinor, order.currency),
     total: index === 0 ? total : "",
+    ...(index === 0
+      ? economics
+      : { shippingCost: "", fees: "", ebayVat: "", refunds: "", net: "" }),
   }));
 }
 

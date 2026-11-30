@@ -59,6 +59,36 @@ export type SellerReputation = {
   level: "top_rated" | "above_standard" | "below_standard" | null;
 };
 
+/**
+ * Dati economici dell'ordine da Fulfillment, in unità minori della valuta del totale (D333). Il
+ * netto è quanto resta al venditore: dovuto prima delle commissioni, meno commissioni eBay e
+ * rimborsi conclusi; manca se manca uno dei tre.
+ */
+export type OrderAmounts = {
+  shippingMinor: number | null;
+  marketplaceFeeMinor: number | null;
+  ebayTaxMinor: number | null;
+  refundedMinor: number | null;
+  netMinor: number | null;
+};
+
+/** Importi salvati come dati economici; null se eBay non ne ha fornito nessuno. */
+export function orderAmounts(stored: {
+  shippingMinor: number | null;
+  marketplaceFeeMinor: number | null;
+  ebayTaxMinor: number | null;
+  refundedMinor: number | null;
+  dueSellerMinor: number | null;
+}): OrderAmounts | null {
+  const { dueSellerMinor, ...shown } = stored;
+  if (dueSellerMinor === null && Object.values(shown).every((value) => value === null)) return null;
+  const netMinor =
+    dueSellerMinor !== null && shown.marketplaceFeeMinor !== null && shown.refundedMinor !== null
+      ? dueSellerMinor - shown.marketplaceFeeMinor - shown.refundedMinor
+      : null;
+  return { ...shown, netMinor };
+}
+
 /** Spegnimento delle API Trading annunciato da eBay, senza proroghe (D348). */
 export const tradingShutdownAt = "2027-06-30T00:00:00.000Z";
 
@@ -255,6 +285,8 @@ export interface OrderView {
   shipTo: { name: string | null; locality: string | null; country: string | null } | null;
   items: OrderItemView[];
   totalMinor: number;
+  /** Dati economici di Fulfillment; assenti finché eBay non li fornisce. */
+  amounts?: OrderAmounts | null;
   currency: string;
   payment: SourceStatus<PaymentStatus>;
   shipping: SourceStatus<ShippingStatus>;

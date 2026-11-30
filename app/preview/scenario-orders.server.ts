@@ -287,6 +287,13 @@ export const seeds: OrderSeed[] = [
       },
     ],
     totalMinor: 18_900,
+    amounts: {
+      shippingMinor: 990,
+      marketplaceFeeMinor: 2_457,
+      ebayTaxMinor: 0,
+      refundedMinor: 0,
+      netMinor: 16_443,
+    },
     currency: "EUR",
     payment: "paid",
     shipping: "shipped",

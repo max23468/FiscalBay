@@ -26,7 +26,12 @@ type FulfillmentOrderDetail = {
   orderPaymentStatus?: string;
   orderFulfillmentStatus?: string;
   cancelStatus?: { cancelState?: string };
-  pricingSummary: { total: Amount };
+  pricingSummary: { total: Amount; deliveryCost?: Amount };
+  totalMarketplaceFee?: Amount;
+  paymentSummary?: {
+    totalDueSeller?: Amount;
+    refunds?: Array<{ amount?: Amount; refundStatus?: string }>;
+  };
   buyer?: { username?: string; buyerRegistrationAddress?: Contact };
   fulfillmentStartInstructions?: Array<{ shippingStep?: { shipTo?: Contact } }>;
   lineItems?: Array<{
@@ -37,10 +42,55 @@ type FulfillmentOrderDetail = {
     quantity: number;
     lineItemCost?: Amount;
     listingMarketplaceId?: string;
+    ebayCollectAndRemitTaxes?: Array<{ taxType?: string; amount?: Amount }>;
   }>;
 };
 
 const money = ({ value, currency }: Amount) => ({ minor: parseMinor(value, currency), currency });
+
+/** Imposte sul valore aggiunto che eBay riscuote e versa al posto del venditore. */
+const valueAddedTaxes = new Set(["VAT", "GST"]);
+
+/**
+ * Importo nella valuta dell'ordine in unità minori; null se assente, illeggibile o in un'altra
+ * valuta. Gli importi economici sono accessori: un valore illeggibile non blocca l'ordine.
+ */
+function orderMinor(amount: Amount | undefined, currency: string): number | null {
+  if (!amount || amount.currency !== currency) return null;
+  try {
+    return parseMinor(String(amount.value), currency);
+  } catch {
+    return null;
+  }
+}
+
+/** Somma degli importi; null se uno manca o non si legge. */
+function sum(values: Array<number | null>): number | null {
+  return values.every((value) => value !== null)
+    ? values.reduce<number>((total, value) => total + value!, 0)
+    : null;
+}
+
+/**
+ * Dati economici dell'ordine letti da Fulfillment con la stessa chiamata (D333): spedizione,
+ * commissioni eBay, IVA riscossa da eBay, rimborsi conclusi e importo dovuto al venditore prima
+ * delle commissioni.
+ */
+function orderAmounts(order: FulfillmentOrderDetail, currency: string) {
+  const taxes = (order.lineItems ?? []).flatMap((item) =>
+    (item.ebayCollectAndRemitTaxes ?? []).filter((tax) => valueAddedTaxes.has(tax.taxType ?? "")),
+  );
+  const refunds = (order.paymentSummary?.refunds ?? []).filter(
+    (refund) => refund.refundStatus === "REFUNDED",
+  );
+  return {
+    shippingMinor: orderMinor(order.pricingSummary.deliveryCost, currency),
+    marketplaceFeeMinor: orderMinor(order.totalMarketplaceFee, currency),
+    ebayTaxMinor: sum(taxes.map((tax) => orderMinor(tax.amount, currency))),
+    refundedMinor: sum(refunds.map((refund) => orderMinor(refund.amount, currency))),
+    dueSellerMinor: orderMinor(order.paymentSummary?.totalDueSeller, currency),
+  };
+}
 
 // eBay smette di restituire email dopo 14 giorni e nome, telefono e prima riga dell'indirizzo
 // dopo 90: oltre quelle età un campo assente è mascherato, non rimosso.
@@ -109,6 +159,7 @@ export function fulfillmentObservation(payload: unknown, observedAt: string): Or
     lastModifiedTime: order.lastModifiedDate,
     marketplaceId: marketplaces.size === 1 ? [...marketplaces][0] : null,
     total: money(order.pricingSummary.total),
+    amounts: orderAmounts(order, order.pricingSummary.total.currency),
     paymentStatus: order.orderPaymentStatus,
     fulfillmentStatus: order.orderFulfillmentStatus,
     cancelStatus: order.cancelStatus?.cancelState,

@@ -38,6 +38,7 @@ describe("vista condivisa e criteri degli ordini", () => {
     lastModifiedTime: now,
     currency: "EUR",
     totalMinor: 1000,
+    amounts: null,
     storeId: "s",
     storeName: "Negozio",
     marketplaceId: null,

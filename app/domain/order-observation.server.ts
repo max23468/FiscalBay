@@ -15,6 +15,8 @@ const money = z.object({
   minor: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
   currency: z.string().regex(/^[A-Z]{3}$/u),
 });
+/** Importo in unità minori nella valuta dell'ordine; null se eBay non lo fornisce. */
+const minor = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable();
 const address = z
   .object({
     addressLine1: text,
@@ -77,6 +79,16 @@ export const orderObservationSchema = z.object({
   lastModifiedTime: utc,
   marketplaceId: text,
   total: money,
+  /** Dati economici nella valuta del totale; soltanto le letture Fulfillment li portano. */
+  amounts: z
+    .object({
+      shippingMinor: minor,
+      marketplaceFeeMinor: minor,
+      ebayTaxMinor: minor,
+      refundedMinor: minor,
+      dueSellerMinor: minor,
+    })
+    .optional(),
   paymentStatus: text,
   fulfillmentStatus: text,
   cancelStatus: text,

@@ -26,6 +26,7 @@ import {
 } from "../app/domain/xlsx.server";
 import { fulfillmentObservation } from "../app/integrations/ebay/fulfillment.server";
 import { exportHeader, parseColumns, standardColumns } from "../app/orders/export-columns";
+import { orderAmounts } from "../app/view-models";
 import { now } from "./fixtures/database-fixtures";
 import { it_, visible, tax } from "./fixtures/order-export-scenarios";
 
@@ -194,7 +195,7 @@ describe("colonne scelte e file XLSX", () => {
     expect(parseColumns("itemTotal,order", "item")).toEqual(["itemTotal", "order"]);
     for (const value of ["", "order,order", "order,item", "order,", "itemTotal"])
       expect([value, parseColumns(value, "order")]).toEqual([value, null]);
-    expect(standardColumns("item")).toHaveLength(28);
+    expect(standardColumns("item")).toHaveLength(33);
     expect(standardColumns("order")).toEqual(
       standardColumns("item").filter((column) => column !== "itemTotal"),
     );
@@ -310,8 +311,8 @@ describe("colonne scelte e file XLSX", () => {
     expect(strFromU8(parts["xl/workbook.xml"]!)).toContain(
       `<sheet name="Ordini" sheetId="1" r:id="rId1"/>`,
     );
-    expect(strFromU8(parts["xl/workbook.xml"]!)).toContain("'Ordini'!$A$1:$AB$7");
-    expect(strFromU8(parts["xl/worksheets/sheet1.xml"]!)).toContain('<autoFilter ref="A1:AB7"/>');
+    expect(strFromU8(parts["xl/workbook.xml"]!)).toContain("'Ordini'!$A$1:$AG$7");
+    expect(strFromU8(parts["xl/worksheets/sheet1.xml"]!)).toContain('<autoFilter ref="A1:AG7"/>');
 
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(bytes as unknown as ExcelJS.Buffer);
@@ -484,6 +485,8 @@ describe("righe complete del file", () => {
       lineItems: [],
     };
     const empty = Array<string>(10).fill("");
+    // Senza dati economici di eBay le loro colonne restano vuote.
+    const noAmounts = Array<string>(5).fill("");
     expect(exportRows(order, "order", it_, "UTC")).toEqual([
       [
         "01-00001",
@@ -496,6 +499,7 @@ describe("righe complete del file", () => {
         "0",
         "EUR",
         "15.99",
+        ...noAmounts,
         "",
         "",
         "",
@@ -519,6 +523,7 @@ describe("righe complete del file", () => {
         "",
         "EUR",
         "15.99",
+        ...noAmounts,
         "",
         "",
         "",
@@ -586,6 +591,14 @@ describe("righe complete del file", () => {
       shipTo: { name: null, phone: "+39 06 123", address: null },
     };
     order.summary.lineItems[1]!.totalMinor = null;
+    // Dati economici di Fulfillment: il netto è il dovuto meno commissioni e rimborsi.
+    order.amounts = orderAmounts({
+      shippingMinor: 499,
+      marketplaceFeeMinor: 210,
+      ebayTaxMinor: 0,
+      refundedMinor: 100,
+      dueSellerMinor: 1599,
+    });
     expect(exportRows(order, "item", it_, "Europe/Rome")).toEqual([
       [
         "01-00001",
@@ -608,6 +621,11 @@ describe("righe complete del file", () => {
         "10.00",
         "EUR",
         "15.99",
+        "4.99",
+        "2.10",
+        "0.00",
+        "1.00",
+        "12.89",
         "Pagato",
         "Da spedire",
         "80012345678",
@@ -637,6 +655,11 @@ describe("righe complete del file", () => {
         "1",
         "",
         "EUR",
+        "",
+        "",
+        "",
+        "",
+        "",
         "",
         "Pagato",
         "Da spedire",
