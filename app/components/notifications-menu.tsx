@@ -30,6 +30,7 @@ import { maxReadNotifications, type NotificationKind, type NotificationView } fr
 const kindIcons: Record<NotificationKind, StatusIconType> = {
   "store-expired": Link2Off,
   "store-expiring": CalendarClock,
+  "store-update": CalendarClock,
   "ebay-down": CloudOff,
   "store-read-failed": RefreshCwOff,
   inactivity: CirclePause,

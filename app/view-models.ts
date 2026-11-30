@@ -40,13 +40,17 @@ export type OrdersNotice =
   | { kind: "waitlist"; purchase: boolean }
   | { kind: "store-issue"; storeId: string; storeName: string }
   | {
-      kind: "consent-expiring";
+      /** `consent-update`: consenso valido senza gli scope che sostituiscono Trading. */
+      kind: "consent-expiring" | "consent-update";
       storeId: string;
       storeName: string;
       at: string;
       ebayEnvironment: EbayEnvironment;
     }
   | { kind: "importing"; count: number };
+
+/** Spegnimento delle API Trading annunciato da eBay, senza proroghe (D348). */
+export const tradingShutdownAt = "2027-06-30T00:00:00.000Z";
 
 /** Ambiente eBay di un negozio, condiviso da server e interfaccia. */
 export type EbayEnvironment = "production" | "sandbox";
@@ -306,6 +310,8 @@ export interface StoreView {
   consentExpiresAt: string | null;
   /** Consenso valido che scade entro trenta giorni: il pannello invita a ricollegare. */
   consentExpiring?: boolean;
+  /** Consenso valido senza la nuova autorizzazione: il pannello invita a ricollegare. */
+  consentUpdate?: boolean;
   /** Frequenza prevista della lettura periodica. */
   targetMinutes: number;
   recent: StoreSyncView[];
@@ -337,6 +343,7 @@ export const maxReadNotifications = 50;
 export type NotificationKind =
   | "store-expired"
   | "store-expiring"
+  | "store-update"
   | "ebay-down"
   | "store-read-failed"
   | "inactivity"

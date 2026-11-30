@@ -82,6 +82,7 @@ function storeView(store: StoreStatus, notifications: Map<string, boolean> | nul
     connectedAt: store.consentGrantedAt,
     consentExpiresAt: store.consentExpiresAt,
     consentExpiring: store.consentExpiring || undefined,
+    consentUpdate: store.consentUpdate || undefined,
     targetMinutes: store.targetMinutes,
     recent: store.recent,
   };

@@ -1,5 +1,9 @@
 import { logFailure } from "../errors";
-import { ebayConfiguration, type EbayAccess } from "../integrations/ebay/environment.server";
+import {
+  ebayConfiguration,
+  grantedScopes,
+  type EbayAccess,
+} from "../integrations/ebay/environment.server";
 import {
   buildCreationDateFilter,
   buildLastModifiedFilter,
@@ -533,6 +537,8 @@ export type ActiveStore = {
   store_id: string;
   access_token: string;
   granted_at: string;
+  /** Scope del consenso; null per i consensi precedenti alla loro registrazione. */
+  scopes: string | null;
   ebay_environment: EbayEnvironment;
 };
 
@@ -553,6 +559,7 @@ export async function storeAccess(
       fetcher,
       configuration,
       accessToken: await openToken(env, store.store_id, "access", store.access_token),
+      scopes: grantedScopes(store.scopes),
     };
   } catch {
     await rejectCredentials(env.DB, store.store_id, store.granted_at, now);
@@ -580,7 +587,8 @@ export async function consumeOrderConfirmation(
   now: Date,
 ) {
   const store =
-    await env.DB.prepare(`SELECT c.store_id, c.access_token, c.granted_at, c.access_expires_at, s.ebay_environment
+    await env.DB.prepare(`SELECT c.store_id, c.access_token, c.granted_at, c.scopes, c.access_expires_at,
+      s.ebay_environment
     FROM ebay_store_credentials c JOIN ebay_stores s ON s.id = c.store_id
     WHERE s.id = ?1 AND c.granted_at = ?2 AND s.ebay_environment = ?3 AND ${activeStore("c", "s")}
       AND ${servedSql("s.workspace_id", "?6")}

@@ -114,12 +114,38 @@ export async function applicationToken(
   return token.access_token;
 }
 
+/** Scope OAuth di eBay dal suo nome breve, come `sell.order.read`. */
+export const ebayScope = (name: string) => `https://api.ebay.com/oauth/api_scope/${name}`;
+
+/**
+ * Scope dei consensi dati prima che FiscalBay li registrasse: login, identità, Fulfillment e
+ * sottoscrizione delle notifiche.
+ */
+export const earlierStoreScopes: readonly string[] = [
+  "https://api.ebay.com/oauth/api_scope",
+  ebayScope("commerce.identity.readonly"),
+  ebayScope("sell.fulfillment.readonly"),
+  ebayScope("commerce.notification.subscription"),
+];
+
+/** Scope registrati di un consenso; null vale per gli scope dei consensi precedenti. */
+export function grantedScopes(value: string | null): ReadonlySet<string> {
+  return new Set(value === null ? earlierStoreScopes : value.split(" "));
+}
+
 /** Ciò che serve a una chiamata seller: il token viaggia solo verso `configuration.apiOrigin`. */
 export type EbayAccess = {
   fetcher: typeof fetch;
   configuration: EbayConfiguration;
   accessToken: string;
+  /** Scope concessi dal negozio; assenti, valgono quelli dei consensi precedenti. */
+  scopes?: ReadonlySet<string>;
 };
+
+/** Il consenso del negozio comprende lo scope indicato con il nome breve. */
+export function grants(access: EbayAccess, name: string): boolean {
+  return (access.scopes ?? grantedScopes(null)).has(ebayScope(name));
+}
 
 /**
  * URL restituito da eBay (per esempio il link `next`) accettato solo se HTTPS, sulla stessa origine

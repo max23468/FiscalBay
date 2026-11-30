@@ -90,6 +90,9 @@ export const it = {
       expiringTitle: "Autorizzazione in scadenza",
       expiringBody: (store: string, date: string) =>
         `${store}: l’autorizzazione eBay scade il ${date}. Ricollega il negozio entro quella data.`,
+      updateTitle: "Nuova autorizzazione eBay",
+      updateBody: (store: string, date: string) =>
+        `${store}: ricollega il negozio entro il ${date}, quando eBay spegne le API precedenti.`,
       ebayDownTitle: "eBay non risponde",
       ebayDownBody: "La sincronizzazione riprenderà appena eBay torna disponibile.",
       readFailedTitle: "Aggiornamento non riuscito",
@@ -345,6 +348,9 @@ export const it = {
     consentExpiringTitle: (store: string) => `${store}: autorizzazione in scadenza`,
     consentExpiringBody: (date: string) =>
       `L’autorizzazione eBay scade il ${date}. Ricollega il negozio entro quella data per non interrompere la sincronizzazione.`,
+    consentUpdateTitle: (store: string) => `${store}: nuova autorizzazione eBay`,
+    consentUpdateBody: (date: string) =>
+      `Il ${date} eBay spegne le API da cui FiscalBay legge immagini degli articoli, profilo del negozio e acquisti non ancora pagati. Ricollega il negozio entro quella data per continuare a vederli. Ordini e Codici Fiscali restano disponibili.`,
     importingStatus: (count: number) =>
       `Importazione in corso: ${grouped(count)} ${plural(count, "ordine", "ordini")} finora`,
     firstUseTitle: "Nessun negozio collegato",

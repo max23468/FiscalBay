@@ -78,7 +78,7 @@ export async function releaseOrderEvents(
   now = new Date(),
 ): Promise<void> {
   const store = await env.DB.prepare(
-    `SELECT c.store_id, c.access_token, c.granted_at, s.ebay_environment
+    `SELECT c.store_id, c.access_token, c.granted_at, c.scopes, s.ebay_environment
        FROM ebay_store_credentials c
        JOIN ebay_stores s ON s.id = c.store_id
        JOIN workspace_members wm ON wm.workspace_id = s.workspace_id

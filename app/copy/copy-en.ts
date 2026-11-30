@@ -77,6 +77,9 @@ export const en: AppCopy = {
       expiringTitle: "Authorisation expiring",
       expiringBody: (store, date) =>
         `${store}: the eBay authorisation expires on ${date}. Reconnect the store by then.`,
+      updateTitle: "New eBay authorisation",
+      updateBody: (store, date) =>
+        `${store}: reconnect the store by ${date}, when eBay switches off its previous APIs.`,
       ebayDownTitle: "eBay is not responding",
       ebayDownBody: "Syncing will resume as soon as eBay is available again.",
       readFailedTitle: "Update failed",
@@ -321,6 +324,9 @@ export const en: AppCopy = {
     consentExpiringTitle: (store) => `${store}: authorisation expiring`,
     consentExpiringBody: (date) =>
       `The eBay authorisation expires on ${date}. Reconnect the store by then to keep syncing.`,
+    consentUpdateTitle: (store) => `${store}: new eBay authorisation`,
+    consentUpdateBody: (date) =>
+      `On ${date} eBay switches off the APIs FiscalBay uses to read item images, the store profile and purchases not yet paid. Reconnect the store by then to keep seeing them. Orders and tax codes stay available.`,
     importingStatus: (count) =>
       `Importing: ${grouped(count)} ${plural(count, "order", "orders")} so far`,
     firstUseTitle: "No store connected",

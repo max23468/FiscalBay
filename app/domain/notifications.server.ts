@@ -40,15 +40,22 @@ export async function listNotifications(
       ? store.reminder.at
       : new Date(Date.parse(store.reminder.at) - notificationWindowMilliseconds).toISOString();
     if (Date.parse(at) < since || Date.parse(at) > now.getTime()) return [];
+    const date = formatDate(store.reminder.at, language, "date", timeZone);
     return [
       {
         id: `store-${store.reminder.kind}:${store.id}:${store.reminder.at}`,
-        kind: expired ? "store-expired" : "store-expiring",
+        kind: `store-${store.reminder.kind}`,
         tone: "warning",
-        title: expired ? t.expiredTitle : t.expiringTitle,
+        title: expired
+          ? t.expiredTitle
+          : store.reminder.kind === "update"
+            ? t.updateTitle
+            : t.expiringTitle,
         body: expired
           ? t.expiredBody(store.name)
-          : t.expiringBody(store.name, formatDate(store.reminder.at, language, "date", timeZone)),
+          : store.reminder.kind === "update"
+            ? t.updateBody(store.name, date)
+            : t.expiringBody(store.name, date),
         at,
         read: false,
         href: `negozi/${encodeURIComponent(store.id)}`,

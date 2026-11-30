@@ -18,7 +18,10 @@ import { openToken, refreshStoreToken } from "../app/integrations/ebay/seller-cr
 import {
   startStoreLink as beginLink,
   claimStoreLinkSession,
+  ebayStoreScopes,
+  grantsStoreScopes,
 } from "../app/integrations/ebay/store-link.server";
+import { tradingShutdownAt } from "../app/view-models";
 import { loader as loadHome } from "../app/routes/orders";
 import { action as signIn } from "../app/routes/sign-in";
 import { action as startStoreLink, loader as loadStoreLink } from "../app/routes/store-link";
@@ -112,6 +115,20 @@ describe("autorizzazione eBay data in registrazione", () => {
       "accesso-sintetico",
     );
     expect(await activate(owner.userId)).toBeNull();
+    expect((await listStores(env.DB, owner.userId))[0]!.consentUpdate).toBe(false);
+  });
+
+  it("una concessione salvata prima degli scope nuovi collega il negozio da aggiornare", async () => {
+    const owner = await grantFor("concessione-precedente@example.invalid");
+    await env.DB.prepare("UPDATE ebay_signup_grants SET scopes = NULL").run();
+    expect(await activate(owner.userId)).toBe("collegato");
+    const [store] = await listStores(env.DB, owner.userId, issued);
+    expect(store!.consentUpdate).toBe(true);
+    expect(store!.reminder).toEqual({ kind: "update", at: tradingShutdownAt });
+    const saved = await env.DB.prepare("SELECT scopes FROM ebay_store_credentials").first<{
+      scopes: string;
+    }>();
+    expect(grantsStoreScopes(saved!.scopes)).toBe(false);
   });
 
   it("attende email confermata e profilo completo", async () => {
@@ -620,6 +637,12 @@ describe("collegamento negozio eBay", () => {
       "https://api.ebay.com/oauth/api_scope/commerce.identity.readonly",
       "https://api.ebay.com/oauth/api_scope/sell.fulfillment.readonly",
       "https://api.ebay.com/oauth/api_scope/commerce.notification.subscription",
+      // Le sostitute di Trading: tutte in lettura, `sell.stores` soltanto per il logo (D349).
+      "https://api.ebay.com/oauth/api_scope/sell.order.read",
+      "https://api.ebay.com/oauth/api_scope/sell.commitment.read",
+      "https://api.ebay.com/oauth/api_scope/sell.listing.read",
+      "https://api.ebay.com/oauth/api_scope/sell.stores",
+      "https://api.ebay.com/oauth/api_scope/sell.analytics.readonly",
     ]);
     expect(authorize.searchParams.get("code_challenge_method")).toBe("S256");
     expect(authorize.searchParams.get("locale")).toBe("it-IT");
@@ -1206,6 +1229,9 @@ describe("collegamento negozio eBay", () => {
     expect(Date.parse(row!.access_expires_at!) - grantedAt).toBe(7200 * 1000);
     expect(Date.parse(row!.refresh_expires_at!) - grantedAt).toBe(47_304_000 * 1000);
     expect(row!.rejected_at).toBeNull();
+    // Il consenso registra gli scope chiesti: quelli che sostituiscono Trading compresi.
+    expect(row!.scopes!.split(" ")).toEqual([...ebayStoreScopes]);
+    expect(grantsStoreScopes(row!.scopes)).toBe(true);
   });
 
   it("riconosce lo stesso negozio dopo un cambio di nome eBay e rinnova il consenso", async () => {

@@ -19,6 +19,7 @@ import {
   saveStoreCredentials,
   sealToken,
 } from "../app/integrations/ebay/seller-credentials.server";
+import { ebayStoreScopes } from "../app/integrations/ebay/store-link.server";
 import {
   insertCredentials,
   insertEntitlement,
@@ -172,6 +173,7 @@ describe("lettura periodica e richieste manuali", () => {
           refreshExpiresAt: minutes(400 * 24 * 60).toISOString(),
         },
         minutes(4 * 24 * 60).toISOString(),
+        ebayStoreScopes,
       );
       expect(await outcome()).toEqual({ order_events: null, order_events_checked_at: null });
 
