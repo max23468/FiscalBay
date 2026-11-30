@@ -1,5 +1,35 @@
 # API moderne eBay
 
+## Changelog
+
+### Novità
+
+#### Funzionalità
+
+- **Dati economici dell’ordine.** Il riepilogo dell’ordine mostra spedizione, commissioni eBay, IVA riscossa da eBay, rimborsi e netto, e l’Esportazione li aggiunge dopo il totale dell’ordine.
+
+#### Miglioramenti
+
+- **Reputazione del venditore.** Il pannello del negozio mostra la percentuale positiva e le valutazioni degli ultimi 12 mesi, con il livello del venditore su eBay: Top Rated, sopra o sotto lo standard.
+- **Nuova autorizzazione eBay.** Il 30 giugno 2027 eBay spegne le API da cui FiscalBay legge immagini degli articoli, profilo del negozio e acquisti non ancora pagati: i negozi collegati prima trovano nel pannello e negli Ordini l’invito a ricollegarsi.
+
+### What's new
+
+#### Features
+
+- **Order amounts.** The order summary shows shipping, eBay fees, VAT collected by eBay, refunds and net amount, and Export adds them after the order total.
+
+#### Improvements
+
+- **Seller reputation.** The store panel shows the positive percentage and the ratings of the last 12 months, with your seller level on eBay: Top Rated, Above Standard or Below Standard.
+- **New eBay authorisation.** On 30 June 2027 eBay switches off the APIs FiscalBay uses to read item images, the store profile and purchases not yet paid: stores connected before see an invitation to reconnect in the store panel and in Orders.
+
+### Altre modifiche
+
+- **API moderne eBay.** Con il nuovo consenso ordini, CF, acquisti prima del checkout, identità dell’acquirente, immagini, negozio e livello del venditore si leggono dalle API moderne di eBay; i negozi collegati prima restano su Trading fino allo spegnimento.
+- **Quote e soglie dei dati.** La console legge quote e soglie di trasferimento dei dati dalla App Insights API e segnala i negozi con il consenso da aggiornare.
+- **Termini e Privacy.** Le nuove versioni descrivono i dati che FiscalBay legge con la nuova autorizzazione e il permesso di gestione del negozio, usato soltanto per leggerne il logo.
+
 ## Decisioni
 
 | ID | Ambito | Sintesi della scelta / motivazione | Provenienza | Stato / requisito completo |

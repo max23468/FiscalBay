@@ -9,7 +9,7 @@ Lavoro futuro e pendenze. La `2.0.0` è in Production dal 2026-11-01: la sua sto
 |---|---|---|
 | [Riconoscimenti esterni](#riconoscimenti-esterni) | Da completare | Candidatura all'eBay Partner Program 2027 entro il 31 dicembre 2026, Application Growth Check, pagina Solution Provider di eBay Italia, verifica del brand Google e richieste a eBay sulle lacune delle API, senza funzioni in scrittura su eBay né nuovi costi ([D255](decisions/DECISION_REGISTER.md)). Procede in parallelo alle versioni, senza legarsi a nessuna. |
 | [2.0.x Correzioni](#correzioni-2-0) | Completato | Correzioni e miglioramenti della 2.0 decisi dall'owner il 2026-11-03 ([D293](decisions/DECISION_REGISTER.md)): ordini e piattaforma, accesso e pagamenti, sito e processi, più la provenienza degli iscritti ([D304](decisions/DECISION_REGISTER.md)), anche dagli annunci a pagamento ([D345](decisions/DECISION_REGISTER.md)), la proporzione delle verifiche di pubblicazione ([D309](decisions/DECISION_REGISTER.md)) e il controllo di sicurezza pianificato ([D313](decisions/DECISION_REGISTER.md)), più i motivi di uscita ([D314](decisions/DECISION_REGISTER.md)), gli username degli acquirenti per le cancellazioni eBay ([D319](decisions/DECISION_REGISTER.md)) e la coda della pubblicazione ([D321](decisions/DECISION_REGISTER.md)), un task per PR. Comprende i rilievi dell'[audit Production](audits/2026-11-06-audit-ui-ux-production.md). Chiudono il filone l'app installabile, pubblicata anche nel Microsoft Store ([D342](decisions/DECISION_REGISTER.md)), e la demo pubblica per chi arriva dalle Guide ([D344](decisions/DECISION_REGISTER.md)). |
-| [2.1 API moderne eBay](#versione-2-1) | Da completare | Prossima versione: tutte le chiamate Trading passano alle API moderne con un solo nuovo consenso dei negozi, più dati economici dell'ordine, reputazione del venditore e quote da App Insights, in Production con anticipo sullo spegnimento del 2027-06-30 ([D348](decisions/DECISION_REGISTER.md), [D349](decisions/DECISION_REGISTER.md)). |
+| [2.1 API moderne eBay](#versione-2-1) | In corso | Prossima versione: tutte le chiamate Trading passano alle API moderne con un solo nuovo consenso dei negozi, più dati economici dell'ordine, reputazione del venditore e quote da App Insights, in Production con anticipo sullo spegnimento del 2027-06-30 ([D348](decisions/DECISION_REGISTER.md), [D349](decisions/DECISION_REGISTER.md)). |
 | [2.2 Comunicazioni](#versione-2-2) | Da completare | Pagina Notifiche, avvisi operativi più utili, pagina pubblica di stato e pagine pubbliche più leggere. |
 | [2.3-2.6](#s39) | Da completare | Si dettagliano quando diventano la prossima versione. |
 
@@ -195,7 +195,9 @@ Gli iscritti arrivati dagli annunci a pagamento di Google e di Meta hanno una ca
 <a id="2-1-01"></a>
 #### 2.1-01 · Nuovo consenso dei negozi
 
-**Stato:** Da completare · **Prerequisiti:** scope abilitati sul keyset di Production · **Contratto:** [§8](product/ACCOUNTS_AND_STORES.md#s08) · [§30](engineering/SECURITY_AND_PRIVACY.md#s30)
+**Stato:** In corso · **Prerequisiti:** scope abilitati sul keyset di Production · **Contratto:** [§8](product/ACCOUNTS_AND_STORES.md#s08) · [§30](engineering/SECURITY_AND_PRIVACY.md#s30)
+
+Codice, inviti, console, Termini e Privacy sono pronti in locale; restano la verifica degli scope sul keyset di Production, compreso `commerce.feedback.readonly` per il token dell'applicazione, e l'approvazione dei testi legali dell'owner.
 
 Collegamento, reconnect e registrazione con eBay chiedono anche `sell.order.read`, `sell.commitment.read`, `sell.listing.read`, `sell.stores` e `sell.analytics.readonly` ([D349](decisions/DECISION_REGISTER.md)). Ogni negozio registra gli scope concessi; quelli collegati prima ricevono nell'area riservata e negli avvisi l'invito a ricollegarsi, con la CTA del reconnect. FiscalBay non usa metodi di scrittura: `sell.stores` serve soltanto a leggere il logo del negozio. La Privacy descrive i dati letti con gli scope nuovi.
 
@@ -204,34 +206,30 @@ Collegamento, reconnect e registrazione con eBay chiedono anche `sell.order.read
 <a id="2-1-02"></a>
 #### 2.1-02 · Ordini senza Trading
 
-**Stato:** Da completare · **Prerequisiti:** 2.1-01 · **Contratto:** [§9](product/ORDERS_AND_SYNC.md#s09) · [§11](product/ORDERS_AND_SYNC.md#s11) · [retention](engineering/DATA_RETENTION.md#cancellazione-ebay)
+**Stato:** Completato · **Prerequisiti:** 2.1-01 · **Contratto:** [§9](product/ORDERS_AND_SYNC.md#s09) · [§11](product/ORDERS_AND_SYNC.md#s11) · [retention](engineering/DATA_RETENTION.md#cancellazione-ebay)
 
-eBay ha deprecato `GetOrders` il 2026-11-06 ([stato delle dismissioni](https://developer.ebay.com/develop/get-started/api-deprecation-status)). FiscalBay lo usa per la seconda lettura fiscale, gli acquisti prima del checkout e il loro consolidamento, le fatture combinate senza checkout eBay e il token eIAS degli acquirenti. Ordini pagati e CF restano da Fulfillment `getOrder`; gli acquisti prima del checkout vengono dalla Item Commitment API; l'identificativo immutabile dell'acquirente letto dalla Order API GraphQL abbina cancellazioni eBay e acquirenti ricorrenti al posto del token eIAS, con lo username di [D319](decisions/DECISION_REGISTER.md) per i negozi senza il nuovo consenso ([D349](decisions/DECISION_REGISTER.md)). Le fatture combinate pagate fuori dal checkout eBay non si leggono più ([D334](decisions/DECISION_REGISTER.md)). Prima di togliere la seconda lettura fiscale si misura su Production quanti ordini hanno il CF soltanto da Trading; si verifica anche cosa porta il nuovo campo `externalIds` dell'acquirente in Fulfillment.
-
-**Criterio di completamento:** nessuna chiamata `GetOrders` per i negozi con il nuovo consenso e nessuna dal 2027-06-30; misura del CF soltanto da Trading registrata in PR; documenti di ordini e conservazione allineati.
+Con il nuovo consenso nessuna chiamata Trading: CF soltanto dal dettaglio Fulfillment con il marketplace dell'ordine, acquisti prima del checkout dagli impegni d'acquisto, identità immutabile dell'acquirente dalla Order API, che abbina cancellazioni eBay e acquirenti ricorrenti ([D349](decisions/DECISION_REGISTER.md)). Senza, Trading resta fino al 2027-06-30. Il 2026-11-30 nessun ordine Production aveva il CF soltanto da Trading. Le fatture combinate offline non si leggono più ([D334](decisions/DECISION_REGISTER.md)); `externalIds` resta da leggere su un ordine reale dopo il deploy.
 
 <a id="2-1-03"></a>
 #### 2.1-03 · Dati economici dell'ordine
 
-**Stato:** Da completare · **Prerequisiti:** 2.1-02 · **Contratto:** [§9](product/ORDERS_AND_SYNC.md#s09) · [§12](product/ORDERS_AND_SYNC.md#s12)
+**Stato:** Completato · **Prerequisiti:** 2.1-02 · **Contratto:** [§9](product/ORDERS_AND_SYNC.md#s09) · [§12](product/ORDERS_AND_SYNC.md#s12)
 
-Commissioni, netto, IVA riscossa da eBay, rimborsi e spedizione dell'ordine, letti da Fulfillment con le stesse chiamate della 2.1-02 e mostrati nel dettaglio dell'ordine e nell'export. Niente Finances API, che richiederebbe lo scope `sell.finances`, un altro consenso dei negozi e le firme digitali per i venditori UE ([D333](decisions/DECISION_REGISTER.md)).
-
-**Criterio di completamento:** importi provati con risposte Fulfillment sintetiche, rimborsi parziali e ordini con più articoli compresi, senza chiamate aggiuntive alle API eBay.
+Spedizione, commissioni eBay, IVA riscossa da eBay, rimborsi conclusi e netto arrivano dalla stessa lettura Fulfillment, si salvano nella valuta del totale e compaiono nel riepilogo dell'ordine e, una volta per ordine, nel file dopo il totale ([D333](decisions/DECISION_REGISTER.md)). Un importo illeggibile o in un'altra valuta resta vuoto; niente Finances API.
 
 <a id="2-1-04"></a>
 #### 2.1-04 · Immagini, negozio e reputazione
 
-**Stato:** Da completare · **Prerequisiti:** 2.1-01 · **Contratto:** [§11](product/ORDERS_AND_SYNC.md#s11) · [§18](product/ORDERS_AND_SYNC.md#s18)
+**Stato:** Completato · **Prerequisiti:** 2.1-01 · **Contratto:** [§11](product/ORDERS_AND_SYNC.md#s11) · [§18](product/ORDERS_AND_SYNC.md#s18)
 
-L'immagine dell'articolo passa da `GetItem` a `sellerListings` della Listing API, che accetta un'inserzione per chiamata; nome, logo e indirizzo del negozio da `GetStore` a `getStore` della Stores API. Al posto di `GetUser` il pannello del negozio mostra percentuale positiva e numero di valutazioni degli ultimi 12 mesi dalla Feedback API, letti con il token dell'applicazione e senza consenso, e il livello del venditore (Top Rated, sopra o sotto gli standard) dal profilo degli standard della Analytics API ([D350](decisions/DECISION_REGISTER.md)). Il punteggio feedback non ha sostituta e sparisce.
-
-**Criterio di completamento:** nessuna chiamata `GetItem`, `GetStore` o `GetUser` per i negozi con il nuovo consenso e nessuna dal 2027-06-30; pannello e immagini provati con risposte sintetiche e nel browser.
+Con il nuovo consenso titolo e immagine dell'inserzione vengono dalla Listing API, nome, logo e indirizzo del negozio dalla Stores API e il livello del venditore dalla Analytics API; percentuale positiva e valutazioni dei 12 mesi dalla Feedback API per ogni negozio, con il token dell'applicazione ([D350](decisions/DECISION_REGISTER.md)). Il punteggio feedback esce dal pannello. Senza il nuovo consenso `GetItem`, `GetStore` e `GetUser` restano fino al 2027-06-30.
 
 <a id="2-1-05"></a>
 #### 2.1-05 · Quote da App Insights
 
-**Stato:** Da completare · **Prerequisiti:** 2.1-02 · 2.1-04 · **Contratto:** [§15](product/CHANNELS_AND_ADMIN.md#s15) · [§11](product/ORDERS_AND_SYNC.md#s11)
+**Stato:** In corso · **Prerequisiti:** 2.1-02 · 2.1-04 · **Contratto:** [§15](product/CHANNELS_AND_ADMIN.md#s15) · [§11](product/ORDERS_AND_SYNC.md#s11)
+
+Quote e soglie si leggono già da App Insights e le soglie vicine aprono l'anomalia della console; restano il budget e la capacità sulle quote reali delle API nuove, che App Insights mostra soltanto dopo il primo deploy.
 
 La console legge le quote dell'applicazione da `applicationApiRateLimits` della App Insights API, con le API nuove al posto di Trading, e mostra il consumo rispetto alle soglie di trasferimento dei dati di eBay da `bulkDataTransferThresholds`, con il solo token dell'applicazione ([D348](decisions/DECISION_REGISTER.md)). Il budget giornaliero del lavoro non urgente passa alle quote delle API nuove.
 
