@@ -91,7 +91,11 @@ const it = {
     comparisonLink: "FiscalBay, Console venditori eBay e Ready Pro a confronto",
     /** Guide sulla domanda principale e sull'alternativa a ProBay, con l'ancora della loro query. */
     guideLinks: [
-      { label: "Dove trovare il Codice Fiscale dell’acquirente eBay", path: findGuidePath },
+      {
+        label: "Dove trovare il Codice Fiscale dell’acquirente eBay",
+        path: findGuidePath,
+        afterIntro: true,
+      },
       { label: "Alternativa a ProBay per il Codice Fiscale", path: probayGuidePath },
     ],
     pricingLink: "Vedi i prezzi",
@@ -491,7 +495,7 @@ const en: SitePagesCopy = {
     allFeatures: "All features",
     comparisonLink: "FiscalBay, eBay Seller Hub and Ready Pro compared",
     guideLinks: [
-      { label: "Where to find an eBay buyer’s tax code", path: findGuidePath },
+      { label: "Where to find an eBay buyer’s tax code", path: findGuidePath, afterIntro: false },
       { label: "ProBay alternative for the tax code", path: probayGuidePath },
     ],
     pricingLink: "See pricing",
