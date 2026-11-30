@@ -1,6 +1,6 @@
 import { cn } from "cn";
 import { LogOut } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useLocation, useRouteLoaderData } from "react-router";
 
 import { AccessNotice, VerifyEmail } from "~/components/access-notice";
@@ -44,6 +44,7 @@ import {
   securityReturnPath,
   termsPath,
 } from "../app-links";
+import type { SignupOpeningSource } from "../domain/signup-openings.server";
 import { languageFromPath, localizedPath } from "../i18n";
 import { clearAppBadge } from "../installed-app";
 import { pageHeaders } from "../request-limits.server";
@@ -340,14 +341,16 @@ function AccessForms({
   signUpBody,
   challenge,
   lastMethod,
+  signupOpening,
 }: {
   remembered: Remembered | null;
   initialTab: string;
   signUpBody: string;
   challenge: boolean;
   lastMethod: LoginMethod | null;
+  signupOpening: SignupOpeningSource | null;
 }) {
-  const { t: copy } = useCopy();
+  const { t: copy, language } = useCopy();
   const formAction = useAccessAction();
   const t = copy.access;
   const [tab, setTab] = useState(initialTab);
@@ -356,6 +359,23 @@ function AccessForms({
   const signUp = useFieldErrors(t.validation);
   const signUpCheck = usePasswordCheck((input) => signUp.reject(input, t.leakedPassword));
   const registration = useTurnstile(turnstileActions.signUp);
+  const openingSent = useRef(false);
+  const reportOpening = useEffectEvent(() => {
+    if (initialTab !== "registrati" || !signupOpening || remembered || openingSent.current) return;
+    openingSent.current = true;
+    void fetch(localizedPath(language, accessPath), {
+      method: "POST",
+      body: new URLSearchParams({ intent: "apertura-registrazione", origine: signupOpening }),
+      credentials: "omit",
+      referrerPolicy: "origin",
+      keepalive: true,
+    }).catch(() => {
+      // Una misura mancante non interrompe l’accesso.
+    });
+  });
+  useEffect(() => {
+    reportOpening();
+  }, []);
   return (
     <Tabs
       value={tab}
@@ -571,6 +591,7 @@ function AccessPanel({
       signUpBody={loaderData.registrationRestricted ? t.registrationRestricted : t.signUpBody}
       challenge={loaderData.challenge}
       lastMethod={loaderData.lastMethod}
+      signupOpening={loaderData.signupOpening ?? null}
     />
   );
 }

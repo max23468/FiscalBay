@@ -304,6 +304,7 @@ export const legalDocuments: Record<Language, Record<"termini" | "privacy", Lega
       {
         title: "Cookie e tecnologie simili",
         blocks: [
+          "Quando apri «Crea account» dalla home, da una guida o dalla demo, aggiungiamo un’apertura al totale del giorno per quel tipo di pagina. Conserviamo i totali per 30 giorni senza associarli a un visitatore o a un account.",
           "FiscalBay usa soltanto cookie tecnici: quelli necessari all’accesso e alla sicurezza della sessione e quelli che ricordano una tua scelta, cioè il fuso orario del dispositivo, il negozio scelto nei filtri degli ordini, la visita al sito pubblico senza uscire dall’account e il metodo usato per l’ultimo accesso, che la pagina di accesso indica per 30 giorni. La memoria del browser conserva temporaneamente una selezione di ordini da esportare. Nei moduli di registrazione, recupero della password, nuovo link e assistenza, e nell’accesso con password dopo alcuni tentativi non riusciti, la verifica anti-automazione del fornitore di rete legge caratteristiche tecniche del browser per distinguere le persone dai programmi automatici. Le pagine pubbliche del sito contano le visite con lo strumento statistico del fornitore di rete, che non usa cookie né altri identificativi salvati nel browser e non segue il visitatore su altri siti. Nessun cookie di analisi, profilazione o pubblicità: per questo non c’è un banner dei cookie.",
         ],
       },
@@ -637,6 +638,7 @@ export const legalDocuments: Record<Language, Record<"termini" | "privacy", Lega
       {
         title: "Cookies and similar technologies",
         blocks: [
+          "When you open Create account from the homepage, a guide or the demo, we add one opening to that page type’s daily total. We keep the totals for 30 days without linking them to a visitor or an account.",
           "FiscalBay only uses technical cookies: those needed for sign-in and session security, and those that remember a choice of yours, namely the device time zone, the store chosen in the order filters, visiting the public website without leaving your account and the method used for the last sign-in, which the sign-in page points out for 30 days. Browser storage temporarily keeps a selection of orders to export. In the sign-up, password recovery, new link and support forms, and when signing in with a password after a few failed attempts, the network provider’s automation check reads technical characteristics of the browser to tell people from automated programs. The public website pages count visits with the network provider’s statistics tool, which uses no cookies or other identifiers stored in the browser and does not follow the visitor across other sites. No analytics, profiling or advertising cookies: that is why there is no cookie banner.",
         ],
       },

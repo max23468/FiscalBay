@@ -37,6 +37,7 @@ import {
   registeredUserExists,
 } from "./domain/registration.server";
 import { listSignInMethods } from "./domain/sign-in-methods.server";
+import { recordSignupOpening, signupOpeningSource } from "./domain/signup-openings.server";
 import { recordSignupSource } from "./domain/signup-sources.server";
 import { errorResponse, unavailableData } from "./error-response";
 import { tracePhase } from "./errors";
@@ -110,6 +111,10 @@ export async function accessLoader(request: Request) {
   const notice = accessNotice(search, language);
   const session = await currentSession(request);
   if (!session || search.has("token")) {
+    const opening =
+      !session && search.has("registrati") && !search.has("token")
+        ? signupOpeningSource(request)
+        : null;
     return {
       authenticated: false as const,
       registrationRestricted: env.REGISTRATION_MODE !== "open",
@@ -118,6 +123,7 @@ export async function accessLoader(request: Request) {
       resetToken: search.get("token") || null,
       // «Inizia gratis» del sito apre direttamente la registrazione.
       tab: search.has("registrati") ? "registrati" : "accedi",
+      ...(opening ? { signupOpening: opening } : {}),
       challenge: await signInChallenge(request),
       lastMethod: lastLoginMethod(request),
     };
@@ -170,6 +176,10 @@ export async function accessAction(request: Request) {
   tracePhase(request, "form");
   const field = (name: string) => String(form.get(name) ?? "");
   const intent = field("intent");
+  if (intent === "apertura-registrazione") {
+    await recordSignupOpening(env.DB, field("origine"));
+    return new Response(null, { status: 204, headers: noStore });
+  }
   const returnTo = securityReturnPath(language, field("returnTo"));
   const destination = returnTo ?? base;
   const accessReturn = returnTo ? `${access}?${new URLSearchParams({ returnTo })}` : access;

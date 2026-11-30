@@ -8,6 +8,7 @@ import { purgeExitFeedback } from "./exit-feedback.server";
 import { notificationWindowMilliseconds } from "./notification-reads.server";
 import { notificationRetentionDays } from "./owner-notifications.server";
 import { syncDailyRetentionDays } from "./product-metrics.server";
+import { signupOpeningDays } from "./signup-openings.server";
 import { purgeSupportRequests } from "./support-requests.server";
 import { purgeTelegramDeliveries } from "./telegram-deliveries.server";
 import { purgeTelegramLinks } from "./telegram.server";
@@ -104,6 +105,9 @@ export async function purgeExpiredRecords(db: D1Database, now = new Date()): Pro
     db
       .prepare("DELETE FROM sync_daily WHERE julianday(day) < julianday(?) - ?")
       .bind(at, syncDailyRetentionDays),
+    db
+      .prepare("DELETE FROM signup_openings WHERE day < date(?, ?)")
+      .bind(at, `-${signupOpeningDays - 1} days`),
     db.prepare("DELETE FROM page_timing_reports WHERE expires_at <= ?").bind(at),
     // Marker delle cancellazioni dell'account e di quelle richieste da eBay oltre Time Travel,
     // segni dei negozi scaduti.

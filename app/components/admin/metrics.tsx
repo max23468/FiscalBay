@@ -24,7 +24,8 @@ function size(bytes: number, language: Language) {
 export function MetricsView({ metrics }: { metrics: ProductMetrics }) {
   const { t, href, date, money, percent, language } = useAdmin();
   const m = t.metrics;
-  const { funnel, commerce, reads, lag, spaces, freeQuota, capacity, volume } = metrics;
+  const { funnel, signupOpenings, commerce, reads, lag, spaces, freeQuota, capacity, volume } =
+    metrics;
   const rate = (count: number, of: number) => (of > 0 ? percent(count / of) : m.none);
   return (
     <>
@@ -48,6 +49,13 @@ export function MetricsView({ metrics }: { metrics: ProductMetrics }) {
           {m.range(date(metrics.window.from, "date"), date(metrics.window.to, "date"))}
         </span>
       </nav>
+      <Panel title={m.signupOpenings(signupOpenings.days)}>
+        <StatGrid wide={3}>
+          {signupOpenings.counts.map(({ source, count }) => (
+            <Stat key={source} label={m.openingSources[source]} value={count} />
+          ))}
+        </StatGrid>
+      </Panel>
       <Panel title={m.funnel}>
         <p className="text-sm text-pretty text-muted-foreground">{m.funnelNote}</p>
         <DataTable
