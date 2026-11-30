@@ -973,7 +973,7 @@ describe("collegamento negozio eBay", () => {
         ([url, init]) =>
           !profileCall([url, init])
           && !(
-            String(url).startsWith("https://graphqlapi.")
+            String(url) === "https://graphqlapi.ebay.com/graphql"
             && String(init?.body).includes("SellerItemCommitments")
           ),
       )

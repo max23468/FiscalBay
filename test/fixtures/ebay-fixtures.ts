@@ -171,7 +171,7 @@ export function syntheticEbay(
       return options.standards?.() ?? Response.json(syntheticStandards("ABOVE_STANDARD"));
     if (url.includes("/commerce/feedback/v1/feedback_rating_summary"))
       return options.feedback?.() ?? Response.json(syntheticFeedback(100, 42));
-    if (url.startsWith("https://graphqlapi.")) {
+    if (new URL(url).pathname === "/graphql") {
       const { operationName, variables } = JSON.parse(String(init?.body)) as {
         operationName: string;
         variables: Record<string, unknown>;

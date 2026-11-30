@@ -7,7 +7,7 @@ import { waitlistOnSql } from "./admission-state.server.ts";
  * (`copy/legal-documents.server.ts`): una nuova versione dei Termini si propone nell'area, senza
  * bloccare alcuna funzione (D232).
  */
-export const legalVersions = { terms: "2026-11-30", privacy: "2026-11-30" } as const;
+export const legalVersions = { terms: "2026-11-06", privacy: "2026-12-01" } as const;
 
 /**
  * Versione del testo del consenso marketing per ogni superficie che lo mostra: registrazione,

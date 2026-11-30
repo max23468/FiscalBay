@@ -32,7 +32,7 @@ const tradingCalls = (fetcher: ReturnType<typeof ebay>) =>
 
 const operations = (fetcher: ReturnType<typeof ebay>) =>
   fetcher.mock.calls.flatMap(([input, init]) =>
-    String(input).startsWith("https://graphqlapi.")
+    String(input) === "https://graphqlapi.ebay.com/graphql"
       ? [JSON.parse(String(init?.body)).operationName as string]
       : [],
   );

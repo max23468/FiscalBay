@@ -197,7 +197,7 @@ Gli iscritti arrivati dagli annunci a pagamento di Google e di Meta hanno una ca
 
 **Stato:** In corso · **Prerequisiti:** scope abilitati sul keyset di Production · **Contratto:** [§8](product/ACCOUNTS_AND_STORES.md#s08) · [§30](engineering/SECURITY_AND_PRIVACY.md#s30)
 
-Codice, inviti, console, Termini e Privacy sono pronti in locale; restano la verifica degli scope sul keyset di Production, compreso `commerce.feedback.readonly` per il token dell'applicazione, e l'approvazione dei testi legali dell'owner.
+Codice, inviti, console e Privacy sono pronti in locale, con la Privacy approvata dall'owner il 2026-12-01 e i Termini invariati per sua scelta; resta la verifica degli scope sul keyset di Production, compreso `commerce.feedback.readonly` per il token dell'applicazione, che fa l'owner nel portale sviluppatori.
 
 Collegamento, reconnect e registrazione con eBay chiedono anche `sell.order.read`, `sell.commitment.read`, `sell.listing.read`, `sell.stores` e `sell.analytics.readonly` ([D349](decisions/DECISION_REGISTER.md)). Ogni negozio registra gli scope concessi; quelli collegati prima ricevono nell'area riservata e negli avvisi l'invito a ricollegarsi, con la CTA del reconnect. FiscalBay non usa metodi di scrittura: `sell.stores` serve soltanto a leggere il logo del negozio. La Privacy descrive i dati letti con gli scope nuovi.
 
