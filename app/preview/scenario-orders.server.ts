@@ -140,7 +140,7 @@ export const stores = {
     username: "vintage_garage_it",
     logoUrl: storeLogo,
     storeUrl: "https://www.ebay.it/str/vintagegarageitalia",
-    feedback: { score: 4_812, positivePercent: 99.8, topRated: true },
+    feedback: { positivePercent: 99.8, ratings: 1_204, level: "top_rated" },
     marketplace: "EBAY_IT",
   },
   outlet: {

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, vi } from "vitest";
 
 import { acquireOrders } from "../../app/domain/order-acquisition.server";
 import { consumeStoreSync, dispatchStoreSyncs } from "../../app/domain/order-sync.server";
+import { ebayStoreScopes } from "../../app/integrations/ebay/store-link.server";
 import {
   insertCredentials,
   now,
@@ -11,7 +12,13 @@ import {
   seed,
 } from "./database-fixtures";
 import { access, ack, order } from "./ebay-client-fixtures";
-import { emptyTradingOrders } from "./ebay-fixtures";
+import {
+  emptyTradingOrders,
+  graphqlData,
+  syntheticBuyerUserId,
+  syntheticFeedback,
+  syntheticStandards,
+} from "./ebay-fixtures";
 import { fakeQueue, queueMessage, queued } from "./queue-fixture";
 
 export const grantedAt = "2026-09-01T00:00:00.000Z";
@@ -37,6 +44,10 @@ export const ebay = (
     trading?: () => Response;
     fail?: (url: URL, init?: RequestInit) => Response | undefined;
     before?: (url: URL, init?: RequestInit) => unknown;
+    /** Impegni d'acquisto della Item Commitment API. */
+    commitments?: unknown[];
+    /** Acquirenti della Order API per ordine; senza voce, l'acquirente sintetico. */
+    buyers?: Record<string, string | null>;
   } = {},
 ) => {
   const orders = options.orders ?? [order()];
@@ -45,11 +56,62 @@ export const ebay = (
     await options.before?.(url, init);
     const failed = options.fail?.(url, init);
     if (failed) return failed;
+    if (url.hostname === "graphqlapi.ebay.com") {
+      const { operationName, variables } = JSON.parse(String(init?.body)) as {
+        operationName: string;
+        variables: { orderIds?: string[]; listingId?: string };
+      };
+      if (operationName === "OrderBuyers")
+        return graphqlData({
+          ordersByIds: {
+            __typename: "OrdersByIdsSuccess",
+            orders: variables.orderIds!.flatMap((orderId) => {
+              const userId =
+                options.buyers && orderId in options.buyers
+                  ? options.buyers[orderId]
+                  : syntheticBuyerUserId;
+              return userId === null
+                ? []
+                : [{ orderId, buyer: { userId, username: "acquirente" } }];
+            }),
+          },
+        });
+      if (operationName === "SellerItemCommitments")
+        return graphqlData({
+          itemCommitments: {
+            sellerItemCommitments: {
+              itemCommitments: options.commitments ?? [],
+              pagination: { nextCursor: null },
+            },
+          },
+        });
+      return graphqlData({
+        sellerListings: {
+          __typename: "ListingsSuccess",
+          listings: [
+            {
+              listing: {
+                sellerProduct: {
+                  title: `Inserzione ${variables.listingId}`,
+                  images: [{ ebayImageUrl: image, order: 1 }],
+                },
+              },
+            },
+          ],
+        },
+      });
+    }
     // La sottoscrizione agli ordini trova l'ingresso senza destinazione e si ferma.
     if (url.pathname === "/identity/v1/oauth2/token")
       return Response.json({ access_token: "token-applicazione" });
     if (url.pathname === "/commerce/notification/v1/destination")
       return Response.json({ destinations: [] });
+    if (url.pathname === "/sell/stores/v1/store")
+      return Response.json({ name: "Negozio Sintetico", logo: { url: image } });
+    if (url.pathname === "/sell/analytics/v1/seller_standards_profile")
+      return Response.json(syntheticStandards("TOP_RATED"));
+    if (url.pathname === "/commerce/feedback/v1/feedback_rating_summary")
+      return Response.json(syntheticFeedback(99.5, 7));
     const call = new Headers(init?.headers).get("x-ebay-api-call-name");
     if (call === "GetStore") return new Response(storeResponse);
     if (call === "GetUser")
@@ -138,17 +200,25 @@ export const acquire = (
   fetcher: typeof fetch,
   at = "2026-09-02T00:00:00.000Z",
   budget = { calls: 1_000, pages: 100 },
+  scopes?: ReadonlySet<string>,
 ) => {
   vi.setSystemTime(new Date(at));
   return acquireOrders({
     db: env.DB,
     storeId: "s-a",
     grantedAt,
-    access: access(fetcher),
+    access: { ...access(fetcher), ...(scopes ? { scopes } : {}) },
     now: new Date(at),
     budget,
   });
 };
+
+/** Acquisizione di un negozio con il nuovo consenso (D349). */
+export const acquireModern = (
+  fetcher: typeof fetch,
+  at = "2026-09-02T00:00:00.000Z",
+  budget = { calls: 1_000, pages: 100 },
+) => acquire(fetcher, at, budget, new Set(ebayStoreScopes));
 
 export const syncState = () =>
   env.DB.prepare(

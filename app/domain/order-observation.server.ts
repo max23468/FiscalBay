@@ -69,6 +69,8 @@ export const orderObservationSchema = z.object({
   source: z.enum(["fulfillment", "trading"]),
   /** Identità stabile dal solo campo EIASToken dell'ordine Trading, mai dallo username. */
   buyerEiasToken: z.string().trim().min(1).max(2048).nullish(),
+  /** Identificativo immutabile dell'acquirente dalla Order API o dall'impegno d'acquisto. */
+  buyerUserId: z.string().trim().min(1).max(256).nullish(),
   externalOrderId: z.string().min(1),
   provisional: z.boolean(),
   creationTime: utc,

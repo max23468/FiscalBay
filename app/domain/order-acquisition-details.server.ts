@@ -5,6 +5,11 @@ import {
   readFulfillmentOrder,
 } from "../integrations/ebay/fulfillment.server";
 import {
+  readListing,
+  readOrderBuyers,
+  type OrderBuyer,
+} from "../integrations/ebay/order-api.server";
+import {
   readItemImage,
   readTradingTaxObservations,
   tradingReachDays,
@@ -21,6 +26,7 @@ import {
   recordRateLimit,
   spend,
   NotWritable,
+  sourcesOf,
   type Context,
   urgentDays,
 } from "./order-acquisition-context.server";
@@ -131,6 +137,8 @@ export type PendingDetail = {
   detail_attempts: number;
   marketplace_id: string | null;
   creation_time: string;
+  /** Identità immutabile dell'acquirente già registrata; null se manca. */
+  buyer_user_id: string | null;
 };
 
 /**
@@ -227,7 +235,11 @@ type Prepared = {
   deferredUntil: string | null;
 };
 
-type TradingResult = TradingTaxObservation | { error: unknown } | null;
+type TradingResult =
+  | TradingTaxObservation
+  | { buyer: OrderBuyer | undefined }
+  | { error: unknown }
+  | null;
 
 /** Chiamata del lotto Trading già nel budget dell'esecuzione. */
 type BatchState = { reserved: boolean };
@@ -258,10 +270,14 @@ async function prepareDetail(
   const qualifiedMarketplace =
     ctx.access.configuration.apiOrigin === "https://api.ebay.com"
     && pending.marketplace_id === "EBAY_IT";
+  // Senza Trading (nuovo consenso o spegnimento) Fulfillment è l'unica fonte fiscale: si legge con
+  // il marketplace dell'ordine e ogni identificativo restituito, senza seconda lettura (D349).
+  const fulfillmentOnly = !sourcesOf(ctx).trading;
   // Trading non trova gli ordini oltre i novanta giorni: per loro nessuna ricerca fiscale, come
   // per una versione la cui lettura Trading è già coperta.
   const fallback =
-    Date.parse(pending.creation_time) > Date.parse(ctx.at) - tradingReachDays * dayMilliseconds
+    !fulfillmentOnly
+    && Date.parse(pending.creation_time) > Date.parse(ctx.at) - tradingReachDays * dayMilliseconds
     && !(await tradingCovered(ctx, pending));
   // Le letture di un ordine corrente non aspettano; le altre restano entro il budget del giorno.
   const urgent =
@@ -273,10 +289,13 @@ async function prepareDetail(
     deferredUntil = later(deferredUntil, ctx.quota.reopenAt("GetOrders"));
     return false;
   };
-  let trading = fallback && !qualifiedMarketplace && needsTrading();
+  // Con il nuovo consenso il lotto legge l'identità immutabile degli acquirenti che non l'hanno.
+  let trading = sourcesOf(ctx).modern
+    ? pending.buyer_user_id === null
+    : fallback && !qualifiedMarketplace && needsTrading();
   // La lettura fiscale Trading è già certa e la sua quota è in attesa: la versione aspetta senza
   // spendere la lettura Fulfillment e le immagini, che andrebbero ripetute.
-  if (trading && (await callLimited(ctx, "GetOrders"))) {
+  if (trading && !sourcesOf(ctx).modern && (await callLimited(ctx, "GetOrders"))) {
     await failDetail(ctx, pending, ordersLimited());
     return null;
   }
@@ -286,25 +305,43 @@ async function prepareDetail(
     if (extra) {
       // La chiamata del lotto conta subito nel budget del giorno: le letture che seguono la vedono.
       batch.reserved = true;
-      ctx.quota.spent("GetOrders");
+      if (!sourcesOf(ctx).modern) ctx.quota.spent("GetOrders");
     }
     return true;
   };
   if (!reserve(1)) return "budget";
+  const marketplaceId =
+    qualifiedMarketplace || (fulfillmentOnly && pending.marketplace_id)
+      ? pending.marketplace_id!
+      : null;
   let observation: OrderObservation;
   try {
     const payload = await readFulfillmentOrder(
       ctx.access,
       pending.external_order_id,
-      qualifiedMarketplace ? { marketplaceId: pending.marketplace_id! } : undefined,
+      marketplaceId ? { marketplaceId } : undefined,
     );
     observation = fulfillmentObservation(payload, ctx.at);
     if (
       observation.externalOrderId !== pending.external_order_id
-      || (qualifiedMarketplace && observation.marketplaceId !== pending.marketplace_id)
+      || (marketplaceId && observation.marketplaceId !== marketplaceId)
     )
       throw new UpstreamError("invalid_response");
-    if (qualifiedMarketplace) {
+    if (fulfillmentOnly) {
+      // Unica fonte: un campo malformato rimanda la versione come un errore di lettura. Un'assenza
+      // si registra come tale, senza togliere i valori già osservati.
+      const values = marketplaceId ? fulfillmentTaxIdentifiers(payload) : [];
+      if (marketplaceId)
+        observation = {
+          ...observation,
+          taxIdentifiers: {
+            source: "ebay_fulfillment",
+            complete: false,
+            availability: values.length ? "present" : "absent",
+            values,
+          },
+        };
+    } else if (qualifiedMarketplace) {
       // Un campo fiscale malformato non impedisce il fallback sulla seconda fonte.
       let values: ReturnType<typeof fulfillmentTaxIdentifiers> | undefined;
       try {
@@ -326,28 +363,40 @@ async function prepareDetail(
   }
   if (qualifiedMarketplace && fallback && !observation.taxIdentifiers) trading = needsTrading();
   // Un'inserzione con un'immagine già salvata non si rilegge. Con la quota `GetItem` esaurita le
-  // righe restano senza immagine, come dopo un errore.
+  // righe restano senza immagine, come dopo un errore. Con il nuovo consenso l'immagine viene
+  // dalla Listing API; senza Trading né nuovo consenso nessuna immagine nuova.
   const known = await knownImages(ctx, observation);
-  let listings = (await callLimited(ctx, "GetItem"))
-    ? []
-    : [
-        ...new Set(
-          observation.items.flatMap((item) =>
-            item.legacyItemId && !known.has(item.legacyItemId) ? [item.legacyItemId] : [],
+  const imageSource = sourcesOf(ctx).modern ? "listing" : sourcesOf(ctx).trading ? "trading" : null;
+  let listings =
+    !imageSource || (imageSource === "trading" && (await callLimited(ctx, "GetItem")))
+      ? []
+      : [
+          ...new Set(
+            observation.items.flatMap((item) =>
+              item.legacyItemId && !known.has(item.legacyItemId) ? [item.legacyItemId] : [],
+            ),
           ),
-        ),
-      ].slice(0, maxImagesPerDetail);
-  if (listings.length && !urgent && !ctx.quota.background("GetItem", listings.length)) {
+        ].slice(0, maxImagesPerDetail);
+  if (
+    imageSource === "trading"
+    && listings.length
+    && !urgent
+    && !ctx.quota.background("GetItem", listings.length)
+  ) {
     deferredUntil = later(deferredUntil, ctx.quota.reopenAt("GetItem"));
     listings = [];
   }
   if (!reserve(listings.length)) return "budget";
-  ctx.quota.spent("GetItem", listings.length);
+  if (imageSource === "trading") ctx.quota.spent("GetItem", listings.length);
+  const readImage = (id: string) =>
+    imageSource === "listing"
+      ? readListing(ctx.access, id).then((listing) => listing?.imageUrl ?? null)
+      : readItemImage(ctx.access, id);
   const images = new Map([
     ...known,
     ...(await Promise.all(
       listings.map(async (id) => {
-        const image = await readItemImage(ctx.access, id).catch(async (error: unknown) => {
+        const image = await readImage(id).catch(async (error: unknown) => {
           // Un'immagine non disponibile non blocca l'ordine; credenziali e limite dell'origine
           // fermano le letture, la quota `GetItem` esaurita sospende soltanto le immagini.
           if (callLimit(error)) {
@@ -393,7 +442,9 @@ async function finishDetail(ctx: Context, prepared: Prepared, trading: TradingRe
             lastModifiedTime: trading.lastModifiedTime,
           },
         }
-      : observation,
+      : trading && "buyer" in trading
+        ? { ...observation, buyerUserId: trading.buyer?.userId }
+        : observation,
   );
   if (trading && "error" in trading) {
     await failDetail(
@@ -451,6 +502,25 @@ async function finishDetail(ctx: Context, prepared: Prepared, trading: TradingRe
  */
 async function finishBatch(ctx: Context, batch: Prepared[]) {
   const ids = batch.map((prepared) => prepared.observation.externalOrderId);
+  if (sourcesOf(ctx).modern) {
+    // Identità degli acquirenti dalla Order API: un ordine che eBay non restituisce resta senza,
+    // come prima; un errore della chiamata vale per tutto il lotto.
+    let buyers: Map<string, OrderBuyer> | null = null;
+    let failure: unknown = null;
+    try {
+      buyers = await readOrderBuyers(ctx.access, ids);
+    } catch (error) {
+      failure = error;
+    }
+    await inSequence(batch, (prepared) =>
+      finishDetail(
+        ctx,
+        prepared,
+        buyers ? { buyer: buyers.get(prepared.observation.externalOrderId) } : { error: failure },
+      ),
+    );
+    return;
+  }
   let results: Map<string, TradingTaxObservation | UpstreamError> | null = null;
   let failure: unknown = null;
   if (await callLimited(ctx, "GetOrders")) failure = ordersLimited();
@@ -522,7 +592,7 @@ export async function readDetails(ctx: Context): Promise<boolean> {
   const { results } = await ctx.db
     .prepare(
       `SELECT r.external_order_id, r.last_modified_time, r.detail_attempts, o.marketplace_id,
-              o.creation_time
+              o.creation_time, o.buyer_user_id
          FROM order_source_refs r JOIN orders o ON o.id = r.order_id
         WHERE r.store_id = ?1 AND r.source = 'fulfillment'
           AND r.detail_for IS NOT r.last_modified_time

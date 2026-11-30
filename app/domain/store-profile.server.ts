@@ -1,10 +1,23 @@
-import { readSellerStanding, readStoreProfile } from "../integrations/ebay/trading.server";
+import { grants } from "../integrations/ebay/environment.server";
+import {
+  readFeedbackSummary,
+  readSellerLevel,
+  readStore,
+  type FeedbackSummary,
+  type SellerLevel,
+} from "../integrations/ebay/seller-profile.server";
+import {
+  readSellerStanding,
+  readStoreProfile,
+  type StoreProfile,
+} from "../integrations/ebay/trading.server";
 import { UpstreamError } from "../integrations/http.server";
 import { dayMilliseconds } from "../time";
 import {
   limitKey,
   rateLimitWait,
   recordRateLimit,
+  sourcesOf,
   type Context,
 } from "./order-acquisition-context.server";
 
@@ -12,8 +25,8 @@ import {
 export const storeProfileRefreshMilliseconds = 7 * dayMilliseconds;
 
 /**
- * Chiamata Trading del profilo: null se la sua quota è sospesa o la lettura non riesce. Il limite
- * della quota sospende soltanto quella chiamata.
+ * Lettura accessoria del profilo: null se la sua quota è sospesa o la lettura non riesce. Il limite
+ * di una chiamata Trading sospende soltanto quella chiamata.
  */
 async function profileCall<T>(ctx: Context, call: string, read: () => Promise<T>) {
   const now = new Date(ctx.at);
@@ -28,27 +41,52 @@ async function profileCall<T>(ctx: Context, call: string, read: () => Promise<T>
   }
 }
 
+/** Livello del venditore da Trading: soltanto Top Rated, gli altri livelli non si distinguono. */
+async function tradingLevel(ctx: Context): Promise<SellerLevel | null | undefined> {
+  const standing = await profileCall(ctx, "GetUser", () => readSellerStanding(ctx.access));
+  return standing === null ? undefined : standing.topRated ? "top_rated" : null;
+}
+
 /**
- * Rilegge il profilo pubblico del negozio eBay (nome, logo e indirizzo con `GetStore`, feedback e
- * stato Top Rated con `GetUser`) quando l'ultima lettura è più vecchia di una settimana, anche per
- * i negozi collegati prima di questa lettura. È un dato accessorio: una chiamata non riuscita
- * lascia i suoi valori precedenti e la settimana successiva li rilegge. Due chiamate a settimana
- * non scalano il budget delle passate sugli ordini, così non ne spostano l'ordine.
+ * Rilegge il profilo pubblico del negozio eBay quando l'ultima lettura è più vecchia di una
+ * settimana (D350). Con il nuovo consenso nome, logo e indirizzo vengono dalla Stores API e il
+ * livello del venditore dalla Analytics API; senza, da Trading fino allo spegnimento. Percentuale
+ * positiva e valutazioni degli ultimi dodici mesi vengono dalla Feedback API per ogni negozio. È un
+ * dato accessorio: una lettura non riuscita lascia i valori precedenti e la settimana successiva li
+ * rilegge. Le poche chiamate settimanali non scalano il budget delle passate sugli ordini.
  */
 export async function refreshStoreProfile(ctx: Context): Promise<void> {
-  const stale = await ctx.db
+  const store = await ctx.db
     .prepare(
-      `SELECT 1 AS stale FROM ebay_stores
+      `SELECT display_name FROM ebay_stores
         WHERE id = ? AND (store_profile_read_at IS NULL OR store_profile_read_at <= ?)`,
     )
     .bind(ctx.storeId, new Date(Date.parse(ctx.at) - storeProfileRefreshMilliseconds).toISOString())
-    .first();
-  if (!stale) return;
-  const [profile, standing] = await Promise.all([
-    profileCall(ctx, "GetStore", () => readStoreProfile(ctx.access)),
-    profileCall(ctx, "GetUser", () => readSellerStanding(ctx.access)),
+    .first<{ display_name: string | null }>();
+  if (!store) return;
+  const sources = sourcesOf(ctx);
+  const modernStore = grants(ctx.access, "sell.stores");
+  const modernLevel = grants(ctx.access, "sell.analytics.readonly");
+  const [profile, level, feedback] = await Promise.all([
+    modernStore
+      ? profileCall(ctx, "store", () => readStore(ctx.access))
+      : sources.trading
+        ? profileCall(ctx, "GetStore", () => readStoreProfile(ctx.access))
+        : Promise.resolve<StoreProfile | null>(null),
+    modernLevel
+      ? profileCall(ctx, "seller_standards_profile", () => readSellerLevel(ctx.access)).then(
+          (value) => (value === null ? undefined : value),
+        )
+      : sources.trading
+        ? tradingLevel(ctx)
+        : Promise.resolve(undefined),
+    store.display_name
+      ? profileCall(ctx, "feedback_rating_summary", () =>
+          readFeedbackSummary(ctx.access.configuration, ctx.access.fetcher, store.display_name!),
+        )
+      : Promise.resolve<FeedbackSummary | null>(null),
   ]);
-  if (!profile && !standing) return;
+  if (!profile && level === undefined && !feedback) return;
   const statements = [
     ctx.db
       .prepare(
@@ -65,19 +103,20 @@ export async function refreshStoreProfile(ctx: Context): Promise<void> {
         )
         .bind(profile.name, profile.logoUrl, profile.url, ctx.storeId),
     );
-  if (standing)
+  if (level !== undefined)
+    statements.push(
+      ctx.db
+        .prepare("UPDATE ebay_stores SET seller_level = ? WHERE id = ? AND disconnected_at IS NULL")
+        .bind(level, ctx.storeId),
+    );
+  if (feedback)
     statements.push(
       ctx.db
         .prepare(
-          `UPDATE ebay_stores SET feedback_score = ?, feedback_positive_percent = ?,
-             top_rated_seller = ? WHERE id = ? AND disconnected_at IS NULL`,
+          `UPDATE ebay_stores SET feedback_positive_percent = ?, feedback_count = ?
+            WHERE id = ? AND disconnected_at IS NULL`,
         )
-        .bind(
-          standing.feedbackScore,
-          standing.positivePercent,
-          standing.topRated ? 1 : 0,
-          ctx.storeId,
-        ),
+        .bind(feedback.positivePercent, feedback.ratings, ctx.storeId),
     );
   await ctx.db.batch(statements);
 }

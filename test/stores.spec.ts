@@ -113,7 +113,7 @@ it("avvisa prima della scadenza del consenso e, dopo, per al massimo trenta gior
       username: "venditore",
       logoUrl: null,
       storeUrl: null,
-      feedback: { score: 42, positivePercent: 100, topRated: false },
+      feedback: { positivePercent: 100, ratings: 42, level: "above_standard" },
       ebayEnvironment: "production",
       connection: "active",
       pauseReasons: [],
@@ -134,8 +134,10 @@ it("avvisa prima della scadenza del consenso e, dopo, per al massimo trenta gior
       consentUpdate: false,
     },
   ]);
-  // Prima della lettura di `GetUser` il feedback non c'è.
-  await env.DB.prepare("UPDATE ebay_stores SET feedback_score = NULL").run();
+  // Prima della lettura del profilo la reputazione non c'è.
+  await env.DB.prepare(
+    "UPDATE ebay_stores SET feedback_positive_percent = NULL, feedback_count = NULL, seller_level = NULL",
+  ).run();
   expect((await listStores(env.DB, seller.userId, at))[0]?.feedback).toBeNull();
   await setExpiry(new Date(at.getTime() + 30 * day));
   expect((await listStores(env.DB, seller.userId, at))[0]).toMatchObject({

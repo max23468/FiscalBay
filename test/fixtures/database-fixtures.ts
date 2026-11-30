@@ -202,7 +202,10 @@ type CredentialsRow = {
   /** Senza un valore proprio scade insieme al token di accesso. */
   refreshExpiresAt?: string;
   grantedAt?: string;
-  /** Scope del consenso separati da spazi; senza valore, un consenso precedente alla loro registrazione. */
+  /**
+   * Scope del consenso separati da spazi; senza valore, un consenso precedente alla loro
+   * registrazione.
+   */
   scopes?: string | null;
 };
 
@@ -221,15 +224,7 @@ export function insertCredentials({
        (store_id, access_token, access_expires_at, refresh_token, refresh_expires_at, granted_at,
         scopes)
      VALUES (?, ?, ?, ?, ?, ?, ?)`,
-  ).bind(
-    storeId,
-    accessToken,
-    accessExpiresAt,
-    refreshToken,
-    refreshExpiresAt,
-    grantedAt,
-    scopes,
-  );
+  ).bind(storeId, accessToken, accessExpiresAt, refreshToken, refreshExpiresAt, grantedAt, scopes);
 }
 
 /** Pausa sintetica di un negozio, eseguibile con `run()` o dentro un `batch`. */

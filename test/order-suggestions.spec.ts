@@ -230,6 +230,26 @@ describe("suggerimenti fiscali dai precedenti", () => {
     });
   });
 
+  it("abbina l'acquirente con l'identità della Order API anche senza token eIAS", async () => {
+    await premium();
+    // Ordine letto con Trading: token eIAS e, dalla Order API, l'identità immutabile.
+    await imported("previous", "2026-09-11T00:00:00.000Z", [cf("RSSMRA80A01H501U")], {
+      buyerUserId: "acquirente-immutabile",
+    });
+    // Ordine letto dopo il nuovo consenso: soltanto l'identità immutabile.
+    await imported("other-buyer", "2026-09-12T00:00:00.000Z", [cf("BNCLGU80A01H501Z")], {
+      buyerEiasToken: null,
+      buyerUserId: "altro-acquirente",
+    });
+    const current = await imported("current", "2026-09-13T00:00:00.000Z", [], {
+      buyerEiasToken: null,
+      buyerUserId: "acquirente-immutabile",
+    });
+    expect((await read(current)).get(current)!.suggestions).toMatchObject([
+      { value: "RSSMRA80A01H501U", sourceOrder: "previous" },
+    ]);
+  });
+
   it("rilegge fonti di altri negozi dello spazio rispettando ambiente, pausa, eliminazione e retention senza pulizia", async () => {
     await premium();
     await env.DB.prepare(`INSERT INTO ebay_stores (id, workspace_id, ebay_user_id, linked_at, display_name)

@@ -11,9 +11,8 @@ const reminderOrder: Record<NonNullable<StoreStatus["reminder"]>["kind"], number
 /**
  * Avvisi in cima agli Ordini, dai negozi dell'ambiente mostrato e dalla quota: eBay che non
  * risponde o chiamate sospese per manutenzione, collegamenti scaduti, in scadenza o da aggiornare
- * con la nuova autorizzazione, letture ferme
- * di un negozio nella vista, lista d'attesa o sblocchi esauriti e importazione dello storico in
- * corso.
+ * con la nuova autorizzazione, letture ferme di un negozio nella vista, lista d'attesa o sblocchi
+ * esauriti e importazione dello storico in corso.
  */
 export function ordersNotices({
   stores,

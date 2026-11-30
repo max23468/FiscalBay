@@ -562,6 +562,15 @@ function prepareOrderWrites(input: {
         .bind(...scope, orderId, observation.buyerEiasToken),
     );
   }
+  // Un identificativo letto non si cancella con una lettura che non lo porta.
+  if (observation.buyerUserId) {
+    add(
+      db
+        .prepare(`UPDATE orders SET buyer_user_id = ?4
+        WHERE id = ?3 AND buyer_user_id IS NOT ?4 AND ${guarded}`)
+        .bind(...scope, orderId, observation.buyerUserId),
+    );
+  }
   for (const original of absorbed) {
     // Conserva le osservazioni fiscali originali; copia solo i valori correnti sul definitivo.
     add(

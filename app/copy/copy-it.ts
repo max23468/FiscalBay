@@ -447,7 +447,12 @@ export const it = {
     account: "Account eBay",
     feedback: "Feedback",
     positiveFeedback: (percent: string) => `${percent} positivi`,
-    topRated: "Top Rated",
+    ratings: (count: string) => `${count} valutazioni in 12 mesi`,
+    sellerLevel: {
+      top_rated: "Top Rated",
+      above_standard: "Sopra lo standard",
+      below_standard: "Sotto lo standard",
+    },
     openStore: "Apri negozio su eBay",
     connectedSince: "Collegato dal",
     consentUntil: "Scadenza autorizzazione",

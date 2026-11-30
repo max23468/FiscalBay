@@ -63,6 +63,10 @@ export function ebayConfiguration(env: EbayBindings, environment: EbayEnvironmen
     apiOrigin: api,
     ordersUrl: `${api}/sell/fulfillment/v1/order`,
     tradingUrl: `${api}/ws/api.dll`,
+    /** Unico endpoint delle API GraphQL di eBay (ordini, impegni d'acquisto, inserzioni, quote). */
+    graphqlUrl: sandbox
+      ? "https://graphqlapi.sandbox.ebay.com/graphql"
+      : "https://graphqlapi.ebay.com/graphql",
   };
 }
 
@@ -103,12 +107,13 @@ export async function applicationToken(
   configuration: EbayConfiguration,
   fetcher: typeof fetch,
   options: Pick<UpstreamOptions, "timeoutMs"> = {},
+  scopes: readonly string[] = ["https://api.ebay.com/oauth/api_scope"],
 ): Promise<string> {
   const token = await requestToken(
     configuration,
     fetcher,
     z.object({ access_token: z.string().min(1).max(8192) }),
-    { grant_type: "client_credentials", scope: "https://api.ebay.com/oauth/api_scope" },
+    { grant_type: "client_credentials", scope: scopes.join(" ") },
     { ...options, maxBytes: 16_384 },
   );
   return token.access_token;

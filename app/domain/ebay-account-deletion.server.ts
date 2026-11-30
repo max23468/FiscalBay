@@ -36,12 +36,14 @@ export type EbayAccountDeletion = {
 };
 
 /**
- * Ordini dell'acquirente nell'ambiente: per token eIAS e, per gli ordini che non lo riportano, per
- * username. Parametri: ?1 ambiente, ?2 token eIAS, ?3 username.
+ * Ordini dell'acquirente nell'ambiente: per identificativo immutabile o token eIAS e, per gli
+ * ordini che non portano nessuno dei due, per username. Parametri: ?1 ambiente, ?2 token eIAS, ?3
+ * username, ?4 identificativo.
  */
 const buyerOrdersSql = `SELECT o.id FROM orders o JOIN ebay_stores s ON s.id = o.store_id
-  WHERE s.ebay_environment = ?1 AND (o.buyer_eias_token = ?2
-    OR (o.buyer_eias_token IS NULL AND json_extract(o.buyer_json, '$.username') = ?3))`;
+  WHERE s.ebay_environment = ?1 AND (o.buyer_user_id = ?4 OR o.buyer_eias_token = ?2
+    OR (o.buyer_user_id IS NULL AND o.buyer_eias_token IS NULL
+      AND json_extract(o.buyer_json, '$.username') = ?3))`;
 
 /**
  * Dati che FiscalBay conserva sull'utente eBay: negozio con la sua identità, segno di un negozio
@@ -175,12 +177,11 @@ export async function runEbayAccountDeletion(
         await release();
         return "more";
       }
-    // Senza token né username nessun ordine corrisponde.
     if (
       !(await deleteOrders(
         db,
         buyerOrdersSql,
-        [job.ebay_environment, job.eias_token, job.username],
+        [job.ebay_environment, job.eias_token, job.username, job.ebay_user_id],
         budget,
       ))
     ) {

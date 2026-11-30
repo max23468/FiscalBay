@@ -1,6 +1,6 @@
 import { grantsStoreScopes } from "../integrations/ebay/store-link.server";
 import { dayMilliseconds } from "../time";
-import { tradingShutdownAt, type EbayEnvironment } from "../view-models";
+import { tradingShutdownAt, type EbayEnvironment, type SellerReputation } from "../view-models";
 import { resumeAfterInactivity } from "./admission.server";
 import { deleteOrders, requestOrderBudget, storeDataTables } from "./deletion-steps.server";
 import { activeEntitlementSql } from "./grants.server";
@@ -36,7 +36,8 @@ export type StoreStatus = {
   logoUrl: string | null;
   storeUrl: string | null;
   /** Feedback del venditore su eBay; null prima della lettura. */
-  feedback: { score: number; positivePercent: number | null; topRated: boolean } | null;
+  /** Reputazione del venditore (D350); null finché nessuna lettura la riporta. */
+  feedback: SellerReputation | null;
   connection: StoreConnection;
   pauseReasons: PauseReason[];
   /** Inizio della pausa per inattività del Free, se c'è. */
@@ -144,9 +145,9 @@ type StoreRow = {
   username: string;
   store_logo_url: string | null;
   store_url: string | null;
-  feedback_score: number | null;
   feedback_positive_percent: number | null;
-  top_rated_seller: number | null;
+  feedback_count: number | null;
+  seller_level: SellerReputation["level"];
   disconnected_at: string | null;
   credentials: string | null;
   granted_at: string | null;
@@ -241,8 +242,8 @@ async function readStores(
     db
       .prepare(
         `SELECT s.id, s.ebay_environment, ${storeNameSql("s")} AS name, ${usernameSql} AS username,
-              s.store_logo_url, s.store_url, s.feedback_score, s.feedback_positive_percent,
-              s.top_rated_seller, s.disconnected_at,
+              s.store_logo_url, s.store_url, s.feedback_positive_percent, s.feedback_count,
+              s.seller_level, s.disconnected_at,
               c.store_id AS credentials, c.granted_at, c.refresh_expires_at, c.scopes,
               c.rejected_at, ss.last_success_at, ss.history_from, ss.history_done_at,
               ${historyStartSql("s.workspace_id", "?2")} AS window_from,
@@ -324,12 +325,14 @@ async function readStores(
       logoUrl: row.store_logo_url,
       storeUrl: row.store_url,
       feedback:
-        row.feedback_score === null
+        row.feedback_positive_percent === null
+        && row.feedback_count === null
+        && row.seller_level === null
           ? null
           : {
-              score: row.feedback_score,
               positivePercent: row.feedback_positive_percent,
-              topRated: row.top_rated_seller === 1,
+              ratings: row.feedback_count,
+              level: row.seller_level,
             },
       connection,
       pauseReasons,

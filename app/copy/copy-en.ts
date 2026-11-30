@@ -422,7 +422,12 @@ export const en: AppCopy = {
     account: "eBay account",
     feedback: "Feedback",
     positiveFeedback: (percent) => `${percent} positive`,
-    topRated: "Top Rated",
+    ratings: (count) => `${count} ratings in 12 months`,
+    sellerLevel: {
+      top_rated: "Top Rated",
+      above_standard: "Above Standard",
+      below_standard: "Below Standard",
+    },
     openStore: "Open store on eBay",
     connectedSince: "Connected since",
     consentUntil: "Authorisation expires",

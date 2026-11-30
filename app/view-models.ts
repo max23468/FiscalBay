@@ -49,6 +49,16 @@ export type OrdersNotice =
     }
   | { kind: "importing"; count: number };
 
+/**
+ * Reputazione del venditore (D350): percentuale positiva e valutazioni ricevute negli ultimi dodici
+ * mesi, livello nel programma standard di eBay. Ogni dato manca finché eBay non lo restituisce.
+ */
+export type SellerReputation = {
+  positivePercent: number | null;
+  ratings: number | null;
+  level: "top_rated" | "above_standard" | "below_standard" | null;
+};
+
 /** Spegnimento delle API Trading annunciato da eBay, senza proroghe (D348). */
 export const tradingShutdownAt = "2027-06-30T00:00:00.000Z";
 
@@ -286,7 +296,7 @@ export interface StoreView {
   logoUrl?: string | null;
   storeUrl?: string | null;
   /** Feedback del venditore su eBay, quando letto. */
-  feedback?: { score: number; positivePercent: number | null; topRated: boolean } | null;
+  feedback?: SellerReputation | null;
   /** Marketplace prevalente, quando noto. */
   marketplace: string | null;
   /** Negozio dell'ambiente Sandbox di eBay, disponibile solo sul test. */

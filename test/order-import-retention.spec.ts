@@ -48,6 +48,7 @@ it("un dettaglio conservato senza chiamate disponibili resta da leggere", async 
         detail_attempts: 0,
         marketplace_id: null,
         creation_time: now,
+        buyer_user_id: null,
       },
     ),
   ).toBe(false);
@@ -422,6 +423,7 @@ it.each(["scadenza", "cancellazione"])(
           detail_attempts: 0,
           marketplace_id: null,
           creation_time: now,
+          buyer_user_id: null,
         },
       ),
     ).toBe(true);
@@ -460,6 +462,7 @@ it("un errore arrivato dopo la scadenza non riapre il retry del dettaglio", asyn
         detail_attempts: 0,
         marketplace_id: null,
         creation_time: now,
+        buyer_user_id: null,
       },
     ),
   ).toBe(true);

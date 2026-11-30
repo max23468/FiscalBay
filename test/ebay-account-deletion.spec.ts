@@ -255,6 +255,34 @@ it("la cancellazione di un acquirente elimina i suoi ordini in ogni negozio dell
   });
 });
 
+it("l'identificativo immutabile della Order API abbina l'acquirente anche dopo un cambio di username", async () => {
+  await env.DB.batch([
+    // Ordine letto con la Order API: identità immutabile, username cambiato, nessun token eIAS.
+    env.DB.prepare(
+      `UPDATE orders SET buyer_user_id = 'buyer-x', buyer_eias_token = NULL,
+         buyer_json = json_set(buyer_json, '$.username', 'nome-nuovo') WHERE id = 'o-other'`,
+    ),
+    // Stesso username di un altro acquirente: l'identità immutabile vale più dello username.
+    env.DB.prepare(
+      `UPDATE orders SET buyer_user_id = 'buyer-y', buyer_eias_token = NULL WHERE id = 'o-buyer-old'`,
+    ),
+  ]);
+  // Basta l'identificativo per riconoscere un acquirente con ordini.
+  expect(
+    await recordEbayAccountDeletion(environment, { ...buyer, eiasToken: null, username: null }, at),
+  ).toBe(true);
+  expect(await runEbayAccountDeletion(environment, await requestId(), at)).toBe("done");
+  expect(await orderIds()).toEqual([
+    "o-buyer",
+    "o-buyer-merged",
+    "o-buyer-old",
+    "o-namesake",
+    "o-sandbox",
+    "o-seller-1",
+    "o-seller-2",
+  ]);
+});
+
 it("una notifica senza token né username elimina soltanto ciò che riguarda l'identificativo", async () => {
   expect(
     await recordEbayAccountDeletion(
