@@ -336,10 +336,11 @@ function DemoInvite({
 
 /**
  * Articolo delle Guide (§23): sezioni, riquadro con la soluzione di FiscalBay e la sua schermata,
- * riquadro della demo, menu di tutte le guide a lato da 1024 px e dopo l'articolo sotto.
+ * invito alla demo, menu di tutte le guide a lato da 1024 px e dopo l'articolo sotto.
  */
 export default function Guide({ loaderData }: Route.ComponentProps) {
   const { language, signedIn, path, copy: t } = loaderData;
+  const hasContextualDemo = t.sections.some((section) => section.demoNote);
   return (
     <SiteLayout path={path} signedIn={signedIn}>
       <PageIntro title={t.title} lead={t.lead} />
@@ -362,6 +363,14 @@ export default function Guide({ loaderData }: Route.ComponentProps) {
                   {paragraph}
                 </p>
               ))}
+              {!signedIn && section.demoNote ? (
+                <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                  <a href={t.demo.href} {...buttonLink({ variant: "outline", size: "lg" })}>
+                    {t.demo.link}
+                  </a>
+                  <p className="text-sm text-muted-foreground">{section.demoNote}</p>
+                </div>
+              ) : null}
             </section>
           ))}
           {t.comparison ? (
@@ -421,13 +430,20 @@ export default function Guide({ loaderData }: Route.ComponentProps) {
               </a>
             ) : null}
           </section>
-          {signedIn ? null : (
+          {!signedIn && hasContextualDemo ? (
+            <div>
+              <a href={t.startHref} {...buttonLink({ size: "lg" })}>
+                {t.start}
+              </a>
+            </div>
+          ) : null}
+          {!signedIn && !hasContextualDemo ? (
             <DemoInvite
               language={language}
               demo={t.demo}
               start={{ label: t.start, href: t.startHref }}
             />
-          )}
+          ) : null}
           {t.sources ? (
             <section className="grid gap-2 border-t pt-6">
               <h2 className="text-sm font-semibold">{t.sourcesTitle}</h2>

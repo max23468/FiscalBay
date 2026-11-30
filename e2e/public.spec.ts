@@ -150,6 +150,43 @@ test("dalla Guida la demo mostra gli Ordini di esempio e porta la provenienza al
   expect(browserErrors).toEqual([]);
 });
 
+for (const width of [390, 1440]) {
+  test(`dalla spiegazione nella guida principale al modulo di iscrizione a ${width} px`, async ({
+    page,
+    browserErrors,
+  }) => {
+    const guide = "/guide/trovare-codice-fiscale-ordini-ebay";
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(`${guide}?via=github`);
+    const article = page.getByRole("article");
+    const invite = article.getByRole("link", { name: "Guarda la demo", exact: true });
+    await expect(invite).toHaveCount(1);
+    const section = page
+      .locator("section")
+      .filter({ has: page.getByRole("heading", { name: "Dove si trova", exact: true }) });
+    await expect(
+      section.getByText("Nella demo trovi ordini di esempio, senza registrarti."),
+    ).toBeVisible();
+    await expect(section.getByRole("link", { name: "Guarda la demo" })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+      true,
+    );
+    await invite.click();
+
+    await expect(page).toHaveURL(/\/demo\/ordini$/u);
+    await expect(page.getByRole("heading", { name: "Ordini", level: 1 })).toBeVisible();
+    await expect(page.getByText("Demo con dati di esempio")).toBeVisible();
+    const signUp = page.getByRole("link", { name: "Inizia gratis" });
+    await expect(signUp).toHaveAttribute(
+      "href",
+      `/accesso?registrati&via=${encodeURIComponent(`github:${guide}`)}`,
+    );
+    await signUp.click();
+    await expect(page.getByRole("tabpanel", { name: "Crea account" })).toBeVisible();
+    expect(browserErrors).toEqual([]);
+  });
+}
+
 test("il documento di ogni pagina resta entro il peso previsto", async ({ request }) => {
   const budgets = [
     { limit: 100, pages: ["/", "/prezzi", "/funzionalita", "/faq"] },
