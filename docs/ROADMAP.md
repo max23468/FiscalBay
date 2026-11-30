@@ -9,9 +9,9 @@ Lavoro futuro e pendenze. La `2.0.0` è in Production dal 2026-11-01: la sua sto
 |---|---|---|
 | [Riconoscimenti esterni](#riconoscimenti-esterni) | Da completare | Candidatura all'eBay Partner Program 2027 entro il 31 dicembre 2026, Application Growth Check, pagina Solution Provider di eBay Italia, verifica del brand Google e richieste a eBay sulle lacune delle API, senza funzioni in scrittura su eBay né nuovi costi ([D255](decisions/DECISION_REGISTER.md)). Procede in parallelo alle versioni, senza legarsi a nessuna. |
 | [2.0.x Correzioni](#correzioni-2-0) | Completato | Correzioni e miglioramenti della 2.0 decisi dall'owner il 2026-11-03 ([D293](decisions/DECISION_REGISTER.md)): ordini e piattaforma, accesso e pagamenti, sito e processi, più la provenienza degli iscritti ([D304](decisions/DECISION_REGISTER.md)), anche dagli annunci a pagamento ([D345](decisions/DECISION_REGISTER.md)), la proporzione delle verifiche di pubblicazione ([D309](decisions/DECISION_REGISTER.md)) e il controllo di sicurezza pianificato ([D313](decisions/DECISION_REGISTER.md)), più i motivi di uscita ([D314](decisions/DECISION_REGISTER.md)), gli username degli acquirenti per le cancellazioni eBay ([D319](decisions/DECISION_REGISTER.md)) e la coda della pubblicazione ([D321](decisions/DECISION_REGISTER.md)), un task per PR. Comprende i rilievi dell'[audit Production](audits/2026-11-06-audit-ui-ux-production.md). Chiudono il filone l'app installabile, pubblicata anche nel Microsoft Store ([D342](decisions/DECISION_REGISTER.md)), e la demo pubblica per chi arriva dalle Guide ([D344](decisions/DECISION_REGISTER.md)). |
-| [2.1 Comunicazioni](#versione-2-1) | Da completare | Prossima versione: pagina Notifiche, avvisi operativi più utili, pagina pubblica di stato e pagine pubbliche più leggere. |
-| [2.2-2.5](#s39) | Da completare | Si dettagliano quando diventano la prossima versione. |
-| [2.6 Ordini con le API moderne](#versione-2-6) | Da completare | Sostituzione di Trading `GetOrders` con Fulfillment, senza scope nuovi ([D334](decisions/DECISION_REGISTER.md)), e dati economici dell'ordine dalla stessa API, più le sostitute di `GetItem`, `GetStore` e `GetUser`, in Production prima dello spegnimento del 2027-06-30 ([D333](decisions/DECISION_REGISTER.md)). |
+| [2.1 API moderne eBay](#versione-2-1) | Da completare | Prossima versione: tutte le chiamate Trading passano alle API moderne con un solo nuovo consenso dei negozi, più dati economici dell'ordine, reputazione del venditore e quote da App Insights, in Production con anticipo sullo spegnimento del 2027-06-30 ([D348](decisions/DECISION_REGISTER.md), [D349](decisions/DECISION_REGISTER.md)). |
+| [2.2 Comunicazioni](#versione-2-2) | Da completare | Pagina Notifiche, avvisi operativi più utili, pagina pubblica di stato e pagine pubbliche più leggere. |
+| [2.3-2.6](#s39) | Da completare | Si dettagliano quando diventano la prossima versione. |
 
 Stati: `Da completare`, `In corso`, `Bloccato`, `Completato`. Ogni task ha codice, stato, prerequisiti, contratto e criterio di completamento: `RE-yy` per i riconoscimenti esterni, `2.x-yy` per le versioni. La chiusura richiede comportamento, prove pertinenti e documenti coerenti; le prove restano in PR, CI e ricevute. La PR che avvia, blocca o chiude un task ne aggiorna lo stato nello stesso diff. Un task completato conserva intestazione, stato e contratto, poi una frase sulla capacità consegnata con le decisioni che la motivano e gli eventuali limiti residui. I codici restano in questo file, mai nel codice o nel runtime.
 
@@ -141,7 +141,7 @@ L'Application Growth Check serve soltanto con il carico reale dei negozi Product
 
 Ogni ordine registra l'ultima lettura dello username dell'acquirente e quelli senza token eIAS, l'89% in Production il 2026-11-07, lo rileggono ogni settimana da Fulfillment, fino a 50 per chiamata del budget della lettura periodica ([D319](decisions/DECISION_REGISTER.md)). Resta scoperto un cambio di username a ridosso della cancellazione: eBay offre un identificativo immutabile soltanto con un nuovo consenso dei negozi, che l'owner non chiede ([D334](decisions/DECISION_REGISTER.md)).
 
-Il codice 2.0-11 non ha una voce: la dismissione di Trading `GetOrders` è passata a [2.6-01](#2-6-01).
+Il codice 2.0-11 non ha una voce: la dismissione di Trading `GetOrders` è passata a [2.1-02](#2-1-02).
 
 <a id="2-0-12"></a>
 #### 2.0-12 · Coda della pubblicazione
@@ -188,12 +188,62 @@ Ordini e Negozi con dati di esempio su `/demo` e `/en/demo`, anche in Production
 Gli iscritti arrivati dagli annunci a pagamento di Google e di Meta hanno una categoria ciascuno, data dall'etichetta `via=google_ads` o `via=meta_ads` nell'indirizzo di destinazione, che vale più del Referer; la console ne conta iscritti, attivazioni e paganti senza tag di conversione, pixel o banner ([D345](decisions/DECISION_REGISTER.md)). La tabella della provenienza si ricrea con il nuovo vincolo; la Privacy resta alla versione `2026-11-05`, che già nomina le etichette dei nostri link.
 
 <a id="versione-2-1"></a>
-## 2.1 · Comunicazioni
+## 2.1 · API moderne eBay
+
+**Prerequisiti:** nessuno. **Attività:** sostituire ogni chiamata Trading con le API moderne prima dello spegnimento del 2027-06-30, che eBay ha confermato il 2026-11-30 senza proroghe né eccezioni, con un solo nuovo consenso dei negozi ([D348](decisions/DECISION_REGISTER.md), [D349](decisions/DECISION_REGISTER.md)). Va in Production con l'anticipo che serve ai negozi per ricollegarsi: fino ad allora un negozio senza il nuovo consenso legge da Trading ciò che richiede gli scope nuovi, dopo lo spegnimento ne resta senza. Nessun nuovo costo o provider.
+
+<a id="2-1-01"></a>
+#### 2.1-01 · Nuovo consenso dei negozi
+
+**Stato:** Da completare · **Prerequisiti:** scope abilitati sul keyset di Production · **Contratto:** [§8](product/ACCOUNTS_AND_STORES.md#s08) · [§30](engineering/SECURITY_AND_PRIVACY.md#s30)
+
+Collegamento, reconnect e registrazione con eBay chiedono anche `sell.order.read`, `sell.commitment.read`, `sell.listing.read`, `sell.stores` e `sell.analytics.readonly` ([D349](decisions/DECISION_REGISTER.md)). Ogni negozio registra gli scope concessi; quelli collegati prima ricevono nell'area riservata e negli avvisi l'invito a ricollegarsi, con la CTA del reconnect. FiscalBay non usa metodi di scrittura: `sell.stores` serve soltanto a leggere il logo del negozio. La Privacy descrive i dati letti con gli scope nuovi.
+
+**Criterio di completamento:** collegamento, reconnect e registrazione con tutti gli scope provati con risposte eBay sintetiche; negozi senza il nuovo consenso riconosciuti, invitati e letti come prima; scope verificati sul keyset di Production prima della pubblicazione.
+
+<a id="2-1-02"></a>
+#### 2.1-02 · Ordini senza Trading
+
+**Stato:** Da completare · **Prerequisiti:** 2.1-01 · **Contratto:** [§9](product/ORDERS_AND_SYNC.md#s09) · [§11](product/ORDERS_AND_SYNC.md#s11) · [retention](engineering/DATA_RETENTION.md#cancellazione-ebay)
+
+eBay ha deprecato `GetOrders` il 2026-11-06 ([stato delle dismissioni](https://developer.ebay.com/develop/get-started/api-deprecation-status)). FiscalBay lo usa per la seconda lettura fiscale, gli acquisti prima del checkout e il loro consolidamento, le fatture combinate senza checkout eBay e il token eIAS degli acquirenti. Ordini pagati e CF restano da Fulfillment `getOrder`; gli acquisti prima del checkout vengono dalla Item Commitment API; l'identificativo immutabile dell'acquirente letto dalla Order API GraphQL abbina cancellazioni eBay e acquirenti ricorrenti al posto del token eIAS, con lo username di [D319](decisions/DECISION_REGISTER.md) per i negozi senza il nuovo consenso ([D349](decisions/DECISION_REGISTER.md)). Le fatture combinate pagate fuori dal checkout eBay non si leggono più ([D334](decisions/DECISION_REGISTER.md)). Prima di togliere la seconda lettura fiscale si misura su Production quanti ordini hanno il CF soltanto da Trading; si verifica anche cosa porta il nuovo campo `externalIds` dell'acquirente in Fulfillment.
+
+**Criterio di completamento:** nessuna chiamata `GetOrders` per i negozi con il nuovo consenso e nessuna dal 2027-06-30; misura del CF soltanto da Trading registrata in PR; documenti di ordini e conservazione allineati.
+
+<a id="2-1-03"></a>
+#### 2.1-03 · Dati economici dell'ordine
+
+**Stato:** Da completare · **Prerequisiti:** 2.1-02 · **Contratto:** [§9](product/ORDERS_AND_SYNC.md#s09) · [§12](product/ORDERS_AND_SYNC.md#s12)
+
+Commissioni, netto, IVA riscossa da eBay, rimborsi e spedizione dell'ordine, letti da Fulfillment con le stesse chiamate della 2.1-02 e mostrati nel dettaglio dell'ordine e nell'export. Niente Finances API, che richiederebbe lo scope `sell.finances`, un altro consenso dei negozi e le firme digitali per i venditori UE ([D333](decisions/DECISION_REGISTER.md)).
+
+**Criterio di completamento:** importi provati con risposte Fulfillment sintetiche, rimborsi parziali e ordini con più articoli compresi, senza chiamate aggiuntive alle API eBay.
+
+<a id="2-1-04"></a>
+#### 2.1-04 · Immagini, negozio e reputazione
+
+**Stato:** Da completare · **Prerequisiti:** 2.1-01 · **Contratto:** [§11](product/ORDERS_AND_SYNC.md#s11) · [§18](product/ORDERS_AND_SYNC.md#s18)
+
+L'immagine dell'articolo passa da `GetItem` a `sellerListings` della Listing API, che accetta un'inserzione per chiamata; nome, logo e indirizzo del negozio da `GetStore` a `getStore` della Stores API. Al posto di `GetUser` il pannello del negozio mostra percentuale positiva e numero di valutazioni degli ultimi 12 mesi dalla Feedback API, letti con il token dell'applicazione e senza consenso, e il livello del venditore (Top Rated, sopra o sotto gli standard) dal profilo degli standard della Analytics API ([D350](decisions/DECISION_REGISTER.md)). Il punteggio feedback non ha sostituta e sparisce.
+
+**Criterio di completamento:** nessuna chiamata `GetItem`, `GetStore` o `GetUser` per i negozi con il nuovo consenso e nessuna dal 2027-06-30; pannello e immagini provati con risposte sintetiche e nel browser.
+
+<a id="2-1-05"></a>
+#### 2.1-05 · Quote da App Insights
+
+**Stato:** Da completare · **Prerequisiti:** 2.1-02 · 2.1-04 · **Contratto:** [§15](product/CHANNELS_AND_ADMIN.md#s15) · [§11](product/ORDERS_AND_SYNC.md#s11)
+
+La console legge le quote dell'applicazione da `applicationApiRateLimits` della App Insights API, con le API nuove al posto di Trading, e mostra il consumo rispetto alle soglie di trasferimento dei dati di eBay da `bulkDataTransferThresholds`, con il solo token dell'applicazione ([D348](decisions/DECISION_REGISTER.md)). Il budget giornaliero del lavoro non urgente passa alle quote delle API nuove.
+
+**Criterio di completamento:** console e budget provati con risposte sintetiche; [capacità](operations/CAPACITY.md) aggiornata con le quote reali delle API nuove.
+
+<a id="versione-2-2"></a>
+## 2.2 · Comunicazioni
 
 **Prerequisiti:** nessuno. **Attività:** dare alle comunicazioni operative una pagina completa nell'area riservata, avvisi più utili e un punto pubblico sullo stato del servizio ([D291](decisions/DECISION_REGISTER.md), [D293](decisions/DECISION_REGISTER.md)), più pagine pubbliche più leggere ([D333](decisions/DECISION_REGISTER.md)). Nessun nuovo costo o provider. Retention, Termini e Privacy non cambiano.
 
-<a id="2-1-01"></a>
-#### 2.1-01 · Pagina Notifiche
+<a id="2-2-01"></a>
+#### 2.2-01 · Pagina Notifiche
 
 **Stato:** Da completare · **Prerequisiti:** nessuno · **Contratto:** [§19](product/EXPERIENCE.md#s19) · [§30](engineering/SECURITY_AND_PRIVACY.md#s30)
 
@@ -201,8 +251,8 @@ Pagina dell'area riservata, raggiunta dalla campanella, con tutte le voci degli 
 
 **Criterio di completamento:** una lettura o «Segna tutte come lette» su una delle due superfici si riflette sull'altra dal server, IT/EN e mobile compresi; nessuna voce oltre i 30 giorni.
 
-<a id="2-1-02"></a>
-#### 2.1-02 · Controlli di stato
+<a id="2-2-02"></a>
+#### 2.2-02 · Controlli di stato
 
 **Stato:** Da completare · **Prerequisiti:** nessuno · **Contratto:** [§20](product/EXPERIENCE.md#s20) · [§31](operations/OPERATIONS.md#s31)
 
@@ -210,8 +260,8 @@ Registrare per FiscalBay, eBay, Telegram, Stripe, accessi ed email l'esito dell'
 
 **Criterio di completamento:** ogni servizio ha un esito con ora, provato con un guasto simulato per ciascuno, senza quote di lettura aggiuntive oltre il margine del [runbook di capacità](operations/CAPACITY.md#capacita).
 
-<a id="2-1-03"></a>
-#### 2.1-03 · Comunicazioni pubbliche
+<a id="2-2-03"></a>
+#### 2.2-03 · Comunicazioni pubbliche
 
 **Stato:** Da completare · **Prerequisiti:** nessuno · **Contratto:** [§15](product/CHANNELS_AND_ADMIN.md#s15)
 
@@ -219,17 +269,17 @@ Nella console ogni comunicazione di servizio dichiara se è pubblica o riservata
 
 **Criterio di completamento:** una comunicazione riservata non è mai leggibile senza sessione; cambio e ritiro compaiono nel registro della console.
 
-<a id="2-1-04"></a>
-#### 2.1-04 · Pagina pubblica di stato
+<a id="2-2-04"></a>
+#### 2.2-04 · Pagina pubblica di stato
 
-**Stato:** Da completare · **Prerequisiti:** 2.1-02, 2.1-03 · **Contratto:** [§20](product/EXPERIENCE.md#s20) · [§23](product/EXPERIENCE.md#s23)
+**Stato:** Da completare · **Prerequisiti:** 2.2-02, 2.2-03 · **Contratto:** [§20](product/EXPERIENCE.md#s20) · [§23](product/EXPERIENCE.md#s23)
 
 Pagina del sito su `/stato` e `/en/status`, collegata dal piè di pagina: una riga per servizio con stato e ora dell'ultimo controllo, più le comunicazioni pubbliche attive. Niente esito complessivo, storico o percentuali di disponibilità, e nessuna promessa di SLA. Un controllo non recente mostra «Stato non verificato» e mai l'ultimo esito positivo. La pagina risponde `noindex, follow` e resta fuori dalla sitemap: un servizio non disponibile non deve comparire nei risultati di ricerca di FiscalBay.
 
 **Criterio di completamento:** la pagina funziona senza sessione e resta raggiungibile con il servizio sospeso o con D1 non disponibile, dove mostra «Stato non verificato»; il divieto di semaforo globale del [§20](product/EXPERIENCE.md#s20) resta rispettato.
 
-<a id="2-1-05"></a>
-#### 2.1-05 · Avvisi operativi
+<a id="2-2-05"></a>
+#### 2.2-05 · Avvisi operativi
 
 **Stato:** Da completare · **Prerequisiti:** nessuno · **Contratto:** [§13](product/CHANNELS_AND_ADMIN.md#s13) · [§19](product/EXPERIENCE.md#s19)
 
@@ -237,8 +287,8 @@ Riepilogo settimanale o mensile oltre a quello giornaliero; promemoria degli ord
 
 **Criterio di completamento:** ogni avviso provato con dati sintetici, disattivabile, IT/EN, senza leggere dati oltre la retention.
 
-<a id="2-1-06"></a>
-#### 2.1-06 · Pagine pubbliche più leggere
+<a id="2-2-06"></a>
+#### 2.2-06 · Pagine pubbliche più leggere
 
 **Stato:** Da completare · **Prerequisiti:** nessuno · **Contratto:** [§23](product/EXPERIENCE.md#s23)
 
@@ -246,54 +296,22 @@ Ridurre il JavaScript scaricato ed eseguito dalle pagine del sito, Guide e pagin
 
 **Criterio di completamento:** JavaScript trasferito e tempo di blocco delle pagine pubbliche misurati prima e dopo su IT/EN e mobile, con una riduzione su ogni pagina; nessuna differenza visiva o funzionale nelle prove browser del sito.
 
-<a id="versione-2-6"></a>
-## 2.6 · Ordini con le API moderne
-
-**Prerequisiti:** nessuno, dopo la risposta di eBay a [RE-05](#re-05). **Attività:** sostituire Trading `GetOrders` con Fulfillment, senza scope nuovi ([D334](decisions/DECISION_REGISTER.md)), e leggere dalla stessa API i dati economici dell'ordine ([D333](decisions/DECISION_REGISTER.md)), poi sostituire le altre chiamate Trading. Va in Production entro giugno 2027, prima dello spegnimento del 2027-06-30.
-
-<a id="2-6-01"></a>
-#### 2.6-01 · Dismissione di Trading `GetOrders`
-
-**Stato:** Da completare · **Prerequisiti:** nessuno · **Contratto:** [§9](product/ORDERS_AND_SYNC.md#s09) · [§11](product/ORDERS_AND_SYNC.md#s11) · [retention](engineering/DATA_RETENTION.md#cancellazione-ebay)
-
-eBay ha deprecato `GetOrders` il 2026-11-06 e lo spegne il 2027-06-30 ([stato delle dismissioni](https://developer.ebay.com/develop/get-started/api-deprecation-status)). FiscalBay lo usa per il fallback fiscale, gli acquisti prima del checkout e il loro consolidamento, le fatture combinate senza checkout eBay e il token eIAS degli acquirenti. Dopo la [risposta di eBay](audits/2026-11-07-lacune-api-ebay/README.md#risposta-di-ebay) l'owner ha scelto la sola Fulfillment, con gli scope attuali ([D334](decisions/DECISION_REGISTER.md)): il CF resta da `getOrder`, gli ordini definitivi entrano senza provvisori da consolidare, le fatture combinate offline non si leggono più, cancellazioni e acquirenti ricorrenti si abbinano per username con la rilettura di [D319](decisions/DECISION_REGISTER.md).
-
-**Criterio di completamento:** nessuna chiamata `GetOrders` prima del 2027-06-30, documenti di ordini e conservazione allineati a D334.
-
-<a id="2-6-02"></a>
-#### 2.6-02 · Dati economici dell'ordine
-
-**Stato:** Da completare · **Prerequisiti:** 2.6-01 · **Contratto:** [§9](product/ORDERS_AND_SYNC.md#s09) · [§12](product/ORDERS_AND_SYNC.md#s12)
-
-Commissioni, netto, IVA riscossa da eBay, rimborsi e spedizione dell'ordine, letti da Fulfillment con le stesse chiamate della 2.6-01 e mostrati nel dettaglio dell'ordine e nell'export. Niente Finances API, che richiederebbe lo scope `sell.finances`, un altro consenso dei negozi e le firme digitali per i venditori UE.
-
-**Criterio di completamento:** importi provati con risposte Fulfillment sintetiche, rimborsi parziali e ordini con più articoli compresi, senza chiamate aggiuntive alle API eBay.
-
-<a id="2-6-03"></a>
-#### 2.6-03 · Altre chiamate Trading
-
-**Stato:** Da completare · **Prerequisiti:** scelta dell'owner su scope e dati senza sostituta · **Contratto:** [§11](product/ORDERS_AND_SYNC.md#s11) · [§18](product/ORDERS_AND_SYNC.md#s18)
-
-Il 2026-11-30 eBay ha scritto agli sviluppatori che ogni API Traditional SOAP/XML va abbandonata entro il 2027-06-30, senza proroghe né eccezioni; lo [stato delle dismissioni](https://developer.ebay.com/develop/get-started/api-deprecation-status) non elenca ancora una per una `GetItem`, `GetStore` e `GetUser`, che entrano quindi nella 2.6 ([D348](decisions/DECISION_REGISTER.md)). FiscalBay le usa per l'immagine dell'articolo e per profilo e feedback del negozio. La [guida alla migrazione](https://developer.ebay.com/develop/guides/sell/modern-apis-migration-guide) indica `sellerListings` della Listing API per `GetItem`, `getStore` della Stores API per `GetStore`, la query `user` della User API o `getUser` di Identity per `GetUser`; feedback, percentuale positiva e Top Rated non hanno sostituta. Le sostitute con scope oltre quelli attuali portano un nuovo consenso dei negozi, che D334 esclude dalla 2.6 ([D216](decisions/DECISION_REGISTER.md)): prima di implementare l'owner sceglie se chiederlo, una sola volta, o rinunciare ai dati che lo richiedono, e cosa resta del pannello del negozio senza feedback e Top Rated.
-
-**Criterio di completamento:** nessuna chiamata Trading prima del 2027-06-30; §11 e §18 allineati alle nuove fonti e alla scelta dell'owner.
-
 <a id="s39"></a>
 ## 39. Roadmap successiva e non-promesse
 
-Elenco delle funzioni previste per la 2.x, approvato dall'owner il 2026-10-31 e completato il 2026-11-10, non calendario pubblico. Ogni versione raccoglie un contesto; una versione `2.y.0` contiene soltanto funzioni di questo elenco e aggiunte o spostamenti richiedono l'owner ([D248](decisions/DECISION_REGISTER.md), [D249](decisions/DECISION_REGISTER.md), [D333](decisions/DECISION_REGISTER.md)):
+Elenco delle funzioni previste per la 2.x, approvato dall'owner il 2026-10-31, completato il 2026-11-10 e riordinato il 2026-11-30, non calendario pubblico. Ogni versione raccoglie un contesto; una versione `2.y.0` contiene soltanto funzioni di questo elenco e aggiunte o spostamenti richiedono l'owner ([D248](decisions/DECISION_REGISTER.md), [D249](decisions/DECISION_REGISTER.md), [D333](decisions/DECISION_REGISTER.md), [D348](decisions/DECISION_REGISTER.md)):
 
 | Versione | Contesto | Funzioni |
 |---|---|---|
-| 2.1 | Comunicazioni | Pagina Notifiche completa; pagina pubblica dello stato di FiscalBay e dei servizi da cui dipende (eBay, Telegram, Stripe, accessi ed email), dai controlli interni e dalle pagine di stato dei fornitori dove esistono; riepiloghi settimanali o mensili e avvisi su ordini senza CF, negozi fermi e CF mancanti; pagine pubbliche con meno JavaScript |
-| 2.2 | Ordini | Filtri salvati e personalizzazione delle schede Pro; elenco degli ordini senza codice fiscale da richiedere, con la data in cui il merchant ha copiato il messaggio, senza invii all'acquirente; periodi di calendario per filtri ed export (dal… al…, mese scorso, trimestre); ricerca indicizzata e stato fiscale salvato; comandi Telegram di ricerca, riepilogo della giornata ed export, sulle stesse funzioni |
-| 2.3 | Dati | Analisi Pro su ordini, presenza del CF, andamento, negozi e marketplace; metriche di prodotto per l'owner, con l'aggiornamento della Privacy |
-| 2.4 | Crescita | Coupon; invito di un collega con premio e regole antiabuso decisi sui numeri delle metriche; prova sociale reale con numeri aggregati e testimonianze autorizzate; chat di supporto Tawk.to con una pagina Supporto migliorata, dopo l'inventario dei cookie e l'aggiornamento della Privacy, unica eccezione alle integrazioni con altri servizi |
-| 2.5 | Team | Collaboratori nello stesso spazio, con un ruolo in sola lettura per il commercialista |
-| 2.6 | Ordini con le API moderne | Sostituzione di Trading `GetOrders` con la sola Fulfillment, senza nuovo consenso dei negozi, prima dello spegnimento del 2027-06-30; dati economici dell'ordine già forniti da Fulfillment (commissioni, netto, IVA riscossa da eBay, rimborsi, spedizione), senza la Finances API; sostitute moderne di `GetItem`, `GetStore` e `GetUser`, con gli scope scelti dall'owner |
+| 2.1 | API moderne eBay | Tutte le chiamate Trading sostituite dalle API moderne prima dello spegnimento del 2027-06-30, con un solo nuovo consenso dei negozi: ordini, acquisti prima del checkout e identificativo dell'acquirente, immagini, negozio e reputazione del venditore; dati economici dell'ordine già forniti da Fulfillment (commissioni, netto, IVA riscossa da eBay, rimborsi, spedizione), senza la Finances API; quote dell'applicazione e soglie di trasferimento dei dati da App Insights |
+| 2.2 | Comunicazioni | Pagina Notifiche completa; pagina pubblica dello stato di FiscalBay e dei servizi da cui dipende (eBay, Telegram, Stripe, accessi ed email), dai controlli interni e dalle pagine di stato dei fornitori dove esistono; riepiloghi settimanali o mensili e avvisi su ordini senza CF, negozi fermi e CF mancanti; pagine pubbliche con meno JavaScript |
+| 2.3 | Ordini | Filtri salvati e personalizzazione delle schede Pro; elenco degli ordini senza codice fiscale da richiedere, con la data in cui il merchant ha copiato il messaggio, senza invii all'acquirente; periodi di calendario per filtri ed export (dal… al…, mese scorso, trimestre); ricerca indicizzata e stato fiscale salvato; comandi Telegram di ricerca, riepilogo della giornata ed export, sulle stesse funzioni |
+| 2.4 | Dati | Analisi Pro su ordini, presenza del CF, andamento, negozi e marketplace; metriche di prodotto per l'owner, con l'aggiornamento della Privacy |
+| 2.5 | Crescita | Coupon; invito di un collega con premio e regole antiabuso decisi sui numeri delle metriche; prova sociale reale con numeri aggregati e testimonianze autorizzate; chat di supporto Tawk.to con una pagina Supporto migliorata, dopo l'inventario dei cookie e l'aggiornamento della Privacy, unica eccezione alle integrazioni con altri servizi |
+| 2.6 | Team | Collaboratori nello stesso spazio, con un ruolo in sola lettura per il commercialista |
 | 3.x | App native | iOS/Android nativi con React Native/Expo e riuso ragionato; Apple login da riesaminare, offline solo eventuale |
 
-L'accessibilità entra nelle correzioni `2.2.x`, dopo i cambi della pagina Ordini: prove manuali con VoiceOver e NVDA sui percorsi principali e correzioni conseguenti, senza dichiarazione di accessibilità pubblicata. Restano fuori dalla 2.x le altre integrazioni con altri servizi e l'accesso con codice via email o con conferma Telegram. Trading si spegne il 2027-06-30 e tutte le chiamate che FiscalBay usa passano alle sostitute moderne nella [2.6](#versione-2-6). Se una funzione visibile si riduce o sparisce decide l'owner prima della pubblicazione.
+L'accessibilità entra nelle correzioni `2.3.x`, dopo i cambi della pagina Ordini: prove manuali con VoiceOver e NVDA sui percorsi principali e correzioni conseguenti, senza dichiarazione di accessibilità pubblicata. Restano fuori dalla 2.x le altre integrazioni con altri servizi e l'accesso con codice via email o con conferma Telegram. Trading si spegne il 2027-06-30 e tutte le chiamate che FiscalBay usa passano alle sostitute moderne nella [2.1](#versione-2-1). Se una funzione visibile si riduce o sparisce decide l'owner prima della pubblicazione.
 
 PayPal **come pagamento** segue la regola dei [metodi di pagamento](product/PLANS_AND_BILLING.md#s06); non è garanzia di roadmap o collegamento login. Niente Microsoft login; su desktop FiscalBay è la web app installabile, anche dal Microsoft Store, senza app native ([D342](decisions/DECISION_REGISTER.md)).
 
