@@ -373,14 +373,20 @@ async function runCommitmentPass(ctx: Context, state: SyncRow): Promise<boolean>
   } while (page.next);
   const listings = [...new Set(commitments.map((item) => item.lineItem.item.itemId))];
   const known = await knownListings(ctx, listings);
-  for (const listing of listings.filter((id) => !known.has(id))) {
-    if (!spend(ctx.budget, 1)) return false;
-    const summary = await readListing(ctx.access, listing).catch((error: unknown) => {
-      if (stopsReads(error)) throw error;
-      return null;
-    });
-    if (summary) known.set(listing, summary);
-  }
+  // Le inserzioni mancanti si leggono insieme, con il budget riservato prima: senza budget la
+  // passata riparte dal limite precedente.
+  const missing = listings.filter((id) => !known.has(id));
+  if (!spend(ctx.budget, missing.length)) return false;
+  const summaries = await Promise.all(
+    missing.map((listing) =>
+      readListing(ctx.access, listing).catch((error: unknown) => {
+        if (stopsReads(error)) throw error;
+        return null;
+      }),
+    ),
+  );
+  for (const [index, summary] of summaries.entries())
+    if (summary) known.set(missing[index]!, summary);
   await inSequence(commitments, async (commitment) => {
     const listing = known.get(commitment.lineItem.item.itemId);
     let observation: OrderObservation;

@@ -371,7 +371,7 @@ export const en: AppCopy = {
     summary: "Order",
     total: "Total",
     amounts: {
-      shippingMinor: "Shipping",
+      shippingMinor: "Shipping cost",
       marketplaceFeeMinor: "eBay fees",
       ebayTaxMinor: "VAT collected by eBay",
       refundedMinor: "Refunds",

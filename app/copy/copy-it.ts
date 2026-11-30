@@ -396,7 +396,7 @@ export const it = {
     summary: "Ordine",
     total: "Totale",
     amounts: {
-      shippingMinor: "Spedizione",
+      shippingMinor: "Costo di spedizione",
       marketplaceFeeMinor: "Commissioni eBay",
       ebayTaxMinor: "IVA riscossa da eBay",
       refundedMinor: "Rimborsi",

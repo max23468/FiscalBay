@@ -7,6 +7,7 @@ import {
 } from "../integrations/ebay/analytics.server";
 import { ebayConfiguration, sandboxAvailable } from "../integrations/ebay/environment.server";
 import type { EbayNotification } from "../integrations/ebay/notifications.server";
+import { inSequence } from "../sequence";
 import type { EbayEnvironment } from "../view-models";
 import { limitedCall, ownCalls, quotaUsageStatements } from "./order-acquisition-context.server";
 import { serviceSetting } from "./service-settings.server";
@@ -248,8 +249,9 @@ export async function readEbayQuotas(
       // Le soglie di trasferimento dei dati vicine o raggiunte aprono la stessa anomalia della
       // notifica eBay, anche prima che eBay la invii. Una lettura non riuscita non cambia nulla.
       try {
-        for (const threshold of await readBulkDataThresholds(env, environment, fetcher))
-          await recordBulkDataThreshold(env.DB, environment, threshold, now);
+        await inSequence(await readBulkDataThresholds(env, environment, fetcher), (threshold) =>
+          recordBulkDataThreshold(env.DB, environment, threshold, now),
+        );
       } catch (error) {
         logFailure({ error, operation: "admin" });
       }
