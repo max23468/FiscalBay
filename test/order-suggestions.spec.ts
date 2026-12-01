@@ -84,18 +84,18 @@ describe("suggerimenti fiscali dai precedenti", () => {
     ).toBe("token");
   });
 
-  it("accetta soltanto identificativi dell'acquirente non vuoti entro il limite, senza spazi ai bordi", () => {
+  it("accetta soltanto identificativi dell'acquirente non vuoti entro il limite, senza spazi ai bordi", async () => {
+    // Lo schema nasce al caricamento del modulo: caricato qui, non dipende dai file eseguiti prima.
+    vi.resetModules();
+    const { orderObservationSchema: schema } =
+      await import("../app/domain/order-observation.server");
     for (const buyerUserId of ["", "  ", "x".repeat(257), 42]) {
-      expect(() => orderObservationSchema.parse({ ...observation(), buyerUserId })).toThrow();
+      expect(() => schema.parse({ ...observation(), buyerUserId })).toThrow();
     }
     for (const buyerUserId of [undefined, null, "x", "x".repeat(256)]) {
-      expect(orderObservationSchema.parse({ ...observation(), buyerUserId }).buyerUserId).toBe(
-        buyerUserId,
-      );
+      expect(schema.parse({ ...observation(), buyerUserId }).buyerUserId).toBe(buyerUserId);
     }
-    expect(
-      orderObservationSchema.parse({ ...observation(), buyerUserId: " id " }).buyerUserId,
-    ).toBe("id");
+    expect(schema.parse({ ...observation(), buyerUserId: " id " }).buyerUserId).toBe("id");
   });
 
   it("accetta importi economici interi, non negativi e sicuri, oppure assenti", () => {
