@@ -746,6 +746,7 @@ describe("coordinamento e provenienza della pubblicazione", () => {
       jobs: (run) => run.jobs,
       head: () => later,
       contains: (ancestor, head) => ancestor === merge && head === later,
+      deploys: (base, head) => base === `${merge}^` && head === later,
       ...overrides,
     });
     const log = console.log;
@@ -755,6 +756,24 @@ describe("coordinamento e provenienza della pubblicazione", () => {
       assert.equal(settled.run.id, 2);
       assert.equal(settled.deployRequired, true);
       assert.equal(checkCycleJobs(settled.jobs, settled.deployRequired), true);
+      const documentRuns = await settleMergeRun(
+        merge,
+        false,
+        io({
+          deploys: () => false,
+          wait: async (sha) =>
+            sha === merge
+              ? { ...runs[merge], conclusion: "cancelled", jobs: [] }
+              : {
+                  ...runs[later],
+                  jobs: [
+                    { name: "Node 26", conclusion: "success" },
+                    { name: "Deploy test", conclusion: "skipped" },
+                  ],
+                },
+        }),
+      );
+      assert.equal(checkCycleJobs(documentRuns.jobs, documentRuns.deployRequired), false);
       // La nuova testa deve contenere il merge, essere diversa e riuscita con il deploy.
       await assert.rejects(settleMergeRun(merge, false, io({ contains: () => false })), /Run 1/u);
       await assert.rejects(settleMergeRun(merge, false, io({ head: () => merge })), /Run 1/u);

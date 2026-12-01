@@ -50,7 +50,7 @@ export default function SiteSecurity({ loaderData }: Route.ComponentProps) {
   const { language, signedIn, copy: t } = loaderData;
   return (
     <SiteLayout path={siteSecurityPath} signedIn={signedIn}>
-      <PageIntro title={t.title} lead={t.lead} />
+      <PageIntro title={t.title} />
       <div className={cn(siteColumn, "grid gap-14 py-12 sm:py-16")}>
         <section aria-labelledby="in-breve" className="grid gap-6">
           <h2 id="in-breve" className="text-2xl font-semibold">

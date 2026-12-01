@@ -297,6 +297,14 @@ describe("dipendenze per tipo", () => {
   const scripts = change((next) => (next.scripts.build = "cf build --mode live"));
 
   it("distingue gli strumenti di sviluppo da ciò che entra nell'artefatto", () => {
+    const before = readFileSync(new URL("../package.json", import.meta.url), "utf8");
+    const next = JSON.parse(before);
+    next.devDependencies.cf = "0.0.0-test";
+    const cf = plan(["package.json", "pnpm-lock.yaml"], [], false, {
+      "package.json": { before, after: JSON.stringify(next) },
+    });
+    assert.equal(cf.e2e, true);
+    assert.equal(cf.deploy, true);
     assert.equal(dependencyChange(tools.before, tools.after), "tools");
     assert.equal(dependencyChange(build.before, build.after), "build");
     assert.equal(dependencyChange(runtime.before, runtime.after), "build");

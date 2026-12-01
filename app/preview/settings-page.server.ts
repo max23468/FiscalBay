@@ -8,10 +8,13 @@ import { previewOrdersPath } from "../app-links";
 import { settingsSections, type SettingsSection } from "../area-sections";
 import { checkoutReturn, premiumOffers, purchaseStateFrom } from "../catalog";
 import { exportFileMilliseconds } from "../domain/export-files.server";
-import { exportDateTime, exportFileName } from "../domain/order-export.server";
+import {
+  composeExportRecords,
+  exportDateTime,
+  exportFileName,
+} from "../domain/order-export.server";
 import { localizedPath } from "../i18n";
 import { botUrl } from "../integrations/telegram.server";
-import { minorToDecimal } from "../money";
 import {
   exportSampleSize,
   type ExportColumn,
@@ -54,17 +57,15 @@ function previewRecords(
       .filter((identifier) => identifier.type === type)
       .map((identifier) => identifier.value)
       .join(" | ");
-  const address = order.billingAddress;
-  const total = minorToDecimal(order.totalMinor, order.currency);
-  const amount = (value: number | null | undefined) =>
-    value === null || value === undefined ? "" : minorToDecimal(value, order.currency);
-  const economics = {
-    shippingCost: amount(order.amounts?.shippingMinor),
-    fees: amount(order.amounts?.marketplaceFeeMinor),
-    ebayVat: amount(order.amounts?.ebayTaxMinor),
-    refunds: amount(order.amounts?.refundedMinor),
-    net: amount(order.amounts?.netMinor),
-  };
+  const address =
+    order.billingAddress
+    ?? (order.shipTo && {
+      line: "",
+      postalCode: "",
+      city: order.shipTo.locality,
+      province: null,
+      countryCode: order.shipTo.country,
+    });
   const common = {
     order: order.ebayOrderId,
     date: exportDateTime(order.createdAt, timeZone),
@@ -81,8 +82,12 @@ function previewRecords(
     province: address?.province ?? "",
     country: address?.countryCode ?? "",
     currency: order.currency,
-    payment: order.payment.status ? t.orders.payment[order.payment.status] : "",
-    shipping: order.shipping.status ? t.orders.shipping[order.shipping.status] : "",
+    payment: order.payment.status
+      ? t.orders.payment[order.payment.status]
+      : (order.payment.code ?? ""),
+    shipping: order.shipping.status
+      ? t.orders.shipping[order.shipping.status]
+      : (order.shipping.code ?? ""),
     taxCode: values("CF"),
     vat: values("PIVA"),
     otherTax: identifiers
@@ -98,32 +103,7 @@ function previewRecords(
     checkedAt: exportDateTime(order.lastSyncedAt, timeZone),
     updatedAt: exportDateTime(order.updatedAt, timeZone),
   };
-  if (rows === "order")
-    return [
-      {
-        ...common,
-        items: order.items.map((item) => `${item.quantity} × ${item.title}`).join(" | "),
-        sku: order.items
-          .map((item) => item.sku)
-          .filter(Boolean)
-          .join(" | "),
-        quantity: String(order.items.reduce((sum, item) => sum + item.quantity, 0)),
-        itemTotal: "",
-        total,
-        ...economics,
-      },
-    ];
-  return order.items.map((item, index) => ({
-    ...common,
-    items: item.title,
-    sku: item.sku ?? "",
-    quantity: String(item.quantity),
-    itemTotal: item.totalMinor === null ? "" : minorToDecimal(item.totalMinor, order.currency),
-    total: index === 0 ? total : "",
-    ...(index === 0
-      ? economics
-      : { shippingCost: "", fees: "", ebayVat: "", refunds: "", net: "" }),
-  }));
+  return composeExportRecords(common, order, order.items, rows);
 }
 
 /** Prime righe del file dagli ordini sintetici più recenti, come nell'area reale. */

@@ -12,7 +12,7 @@ import {
 import { maxListedOrders, type OrderScope } from "../orders/order-criteria";
 import { shownTaxType } from "../tax-quality";
 import { wallClock } from "../time";
-import type { EbayEnvironment } from "../view-models";
+import type { EbayEnvironment, OrderAmounts } from "../view-models";
 import { fiscalNotice } from "./order-view.server";
 import { listVisibleOrders, type VisibleOrder } from "./orders.server";
 import { xlsxStream, type XlsxCell } from "./xlsx.server";
@@ -92,16 +92,6 @@ export function exportRecords(
   // Senza indirizzo di fatturazione il file porta quello di spedizione, mai un misto dei due.
   const billing = buyer?.billingAddress ?? buyer?.shipTo?.address;
   const tax = taxCells(order);
-  const total = minorToDecimal(order.totalMinor, order.currency);
-  const amount = (value: number | null | undefined) =>
-    value === null || value === undefined ? "" : minorToDecimal(value, order.currency);
-  const economics = {
-    shippingCost: amount(order.amounts?.shippingMinor),
-    fees: amount(order.amounts?.marketplaceFeeMinor),
-    ebayVat: amount(order.amounts?.ebayTaxMinor),
-    refunds: amount(order.amounts?.refundedMinor),
-    net: amount(order.amounts?.netMinor),
-  };
   const common = {
     order: order.ebayOrderId,
     date: exportDateTime(order.creationTime, timeZone),
@@ -130,6 +120,44 @@ export function exportRecords(
     fiscal: fiscalCell(order, t),
     checkedAt: exportDateTime(order.taxCheckedAt, timeZone),
     updatedAt: exportDateTime(order.lastModifiedTime, timeZone),
+  };
+  return composeExportRecords(common, order, lineItems, rows);
+}
+
+type OrderWideColumn =
+  | "items"
+  | "sku"
+  | "quantity"
+  | "itemTotal"
+  | "total"
+  | "shippingCost"
+  | "fees"
+  | "ebayVat"
+  | "refunds"
+  | "net";
+
+/** Compone le righe con le stesse regole per i file e per l'anteprima sintetica. */
+export function composeExportRecords(
+  common: Record<Exclude<ExportColumn, OrderWideColumn>, string>,
+  order: { currency: string; totalMinor: number; amounts?: OrderAmounts | null },
+  lineItems: Array<{
+    title: string;
+    quantity: number;
+    sku: string | null;
+    totalMinor: number | null;
+    currency: string | null;
+  }>,
+  rows: ExportRows,
+): Array<Record<ExportColumn, string>> {
+  const total = minorToDecimal(order.totalMinor, order.currency);
+  const amount = (value: number | null | undefined) =>
+    value === null || value === undefined ? "" : minorToDecimal(value, order.currency);
+  const economics = {
+    shippingCost: amount(order.amounts?.shippingMinor),
+    fees: amount(order.amounts?.marketplaceFeeMinor),
+    ebayVat: amount(order.amounts?.ebayTaxMinor),
+    refunds: amount(order.amounts?.refundedMinor),
+    net: amount(order.amounts?.netMinor),
   };
   if (rows === "order")
     return [

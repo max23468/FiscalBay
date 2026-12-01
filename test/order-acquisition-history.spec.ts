@@ -507,10 +507,11 @@ it("rispetta separatamente chiamate e pagine e lascia il dettaglio alle chiamate
   expect(partial).toHaveBeenCalledTimes(1);
   expect(await syncState()).toMatchObject({
     last_success_at: "2026-09-02T00:00:00.000Z",
-    recent_end: null,
+    recent_end: "2026-09-02T01:00:00.000Z",
   });
 
-  // Finite le pagine, le chiamate rimaste leggono il dettaglio fino al budget.
+  // Nuova passata in una pagina, così le chiamate rimaste leggono il dettaglio fino al budget.
+  await env.DB.prepare("UPDATE sync_state SET recent_end = NULL, recent_slice = NULL").run();
   const details = ebay({ orders: recent });
   expect(await acquire(details, "2026-09-02T01:10:00.000Z", { calls: 10, pages: 1 })).toBe(
     "budget",

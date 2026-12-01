@@ -3,6 +3,7 @@ import { expect, it, vi } from "vitest";
 
 import { acquisitionSources, countedCall } from "../app/domain/order-acquisition-context.server";
 import { acquireOrders } from "../app/domain/order-acquisition.server";
+import { setSwitch } from "../app/domain/service-settings.server";
 import { ebayScope } from "../app/integrations/ebay/environment.server";
 import { ebayStoreScopes } from "../app/integrations/ebay/store-link.server";
 import { tradingShutdownAt } from "../app/view-models";
@@ -249,7 +250,7 @@ it("legge gli impegni con la cadenza del negozio, a pagine, e prosegue senza le 
   expect(operations(requested)).toEqual(["SellerItemCommitments"]);
 
   // Allo scadere della cadenza: due pagine, un'inserzione già nota, una non leggibile, un impegno
-  // scartato dalla lettura e uno con un importo illeggibile, segnalati insieme.
+  // scartato dalla lettura e uno con un importo illeggibile, segnalati nelle rispettive pagine.
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const later = ebay({
     orders: [],
@@ -293,7 +294,7 @@ it("legge gli impegni con la cadenza del negozio, a pagine, e prosegue senza le 
     },
     { page: { maxPageSize: 200, pageCursor: "pagina-1" } },
   ]);
-  expect(operations(later).filter((name) => name === "SellerListing")).toHaveLength(2);
+  expect(operations(later).filter((name) => name === "SellerListing")).toHaveLength(1);
   expect(
     (
       await env.DB.prepare(
@@ -308,42 +309,71 @@ it("legge gli impegni con la cadenza del negozio, a pagine, e prosegue senza le 
   ]);
   expect(logged).toEqual([
     expect.objectContaining({ operation: "order_acquisition", failure: "invalid_response" }),
+    expect.objectContaining({ operation: "order_acquisition", failure: "invalid_response" }),
   ]);
 });
 
-it("con il budget esaurito la passata degli impegni riparte dal limite precedente", async () => {
+it("registra gli impegni entro il budget e completa le inserzioni nei turni successivi", async () => {
   const start = "2026-09-02T00:00:00.000Z";
   // Prima lettura completa: storico concluso e nessun dettaglio in attesa, così l'esito dipende
   // soltanto dagli impegni.
   expect(await acquireModern(ebay({ orders: [] }), start)).toBe("complete");
-  const provider = (overrides: Parameters<typeof ebay>[0] = {}) =>
-    ebay({ orders: [], commitments: [commitment({ lineItem: listingItem("888") })], ...overrides });
-  const run = async (fetcher: typeof fetch, budget: { calls: number; pages: number }) => {
-    await env.DB.prepare("UPDATE sync_state SET requested_at = ?").bind(start).run();
-    return acquireModern(fetcher, "2026-09-02T01:00:00.000Z", budget);
-  };
-  // Nessuna pagina rimasta dopo i recenti: nessun impegno letto.
-  const noPages = provider();
-  expect(await run(noPages, { calls: 100, pages: 1 })).toBe("budget");
-  expect(operations(noPages)).toEqual([]);
-  // Pagina letta, ma nessuna chiamata per l'inserzione: nessun acquisto registrato.
-  const noCalls = provider();
-  expect(await run(noCalls, { calls: 2, pages: 10 })).toBe("budget");
-  expect(operations(noCalls)).toEqual(["SellerItemCommitments"]);
-  // Un limite di eBay sulla lettura dell'inserzione ferma l'acquisizione.
-  const limited = provider({
-    fail: (_, init) =>
-      String(init?.body).includes('"operationName":"SellerListing"')
-        ? new Response(null, { status: 429 })
-        : undefined,
-  });
-  await expect(run(limited, { calls: 100, pages: 10 })).rejects.toMatchObject({
-    failure: "rate_limited",
-  });
-  expect(await env.DB.prepare("SELECT COUNT(*) AS total FROM orders").first("total")).toBe(0);
+  const pages = Array.from({ length: 4 }, (_, page) =>
+    Array.from({ length: page === 0 ? 13 : 1 }, (_, index) =>
+      commitment({
+        itemCommitmentId: String(index + 1),
+        lineItem: listingItem(String(100 + page * 20 + index)),
+      }),
+    ),
+  );
+  const budget = { calls: 12, pages: 3 };
+  await env.DB.prepare("UPDATE sync_state SET requested_at = ?").bind(start).run();
+  for (const [hour, expected] of [
+    [1, "budget"],
+    [2, "complete"],
+  ] as const) {
+    const provider = ebay({ orders: [], commitmentPages: pages });
+    expect(await acquireModern(provider, `2026-09-02T0${hour}:00:00.000Z`, { ...budget })).toBe(
+      expected,
+    );
+    expect(operations(provider).filter((name) => name === "SellerItemCommitments")).toHaveLength(2);
+  }
+  expect(await env.DB.prepare("SELECT COUNT(*) AS total FROM orders").first("total")).toBe(16);
   expect(
-    await env.DB.prepare("SELECT trading_cursor FROM sync_state").first("trading_cursor"),
-  ).toBe(start);
+    await env.DB.prepare("SELECT COUNT(*) AS total FROM order_items WHERE title <> ''").first(
+      "total",
+    ),
+  ).toBe(16);
+  expect(
+    await env.DB.prepare("SELECT commitment_next FROM sync_state").first("commitment_next"),
+  ).toBeNull();
+});
+
+it("sospende gli impegni dopo la pagina in corso e riprende dal cursore senza rileggere la pagina", async () => {
+  const at = "2026-09-02T00:00:00.000Z";
+  const pages = [
+    [commitment({ lineItem: listingItem("888") })],
+    [commitment({ lineItem: listingItem("999") })],
+  ];
+  const provider = ebay({ orders: [], commitmentPages: pages });
+  const stopping: typeof fetch = async (input, init) => {
+    const response = await provider(input, init);
+    if (String(init?.body).includes('"operationName":"SellerItemCommitments"'))
+      await setSwitch(env.DB, "ebay_calls", false, new Date(at));
+    return response;
+  };
+  expect(await acquireModern(stopping, at)).toBe("budget");
+  expect(operations(provider)).toEqual(["SellerItemCommitments"]);
+  expect(await env.DB.prepare("SELECT COUNT(*) AS total FROM orders").first("total")).toBe(1);
+  await setSwitch(env.DB, "ebay_calls", true, new Date(at));
+  const resumed = ebay({ orders: [], commitmentPages: pages });
+  expect(await acquireModern(resumed, "2026-09-02T01:00:00.000Z")).toBe("complete");
+  expect(operations(resumed)).toEqual(["SellerItemCommitments", "SellerListing", "SellerListing"]);
+  const request = resumed.mock.calls.find(([, init]) =>
+    String(init?.body).includes("SellerItemCommitments"),
+  );
+  expect(JSON.parse(String(request?.[1]?.body)).variables.page.pageCursor).toBe("pagina-1");
+  expect(await env.DB.prepare("SELECT COUNT(*) AS total FROM orders").first("total")).toBe(2);
 });
 
 it("l'evento di un ordine confermato legge l'acquirente soltanto se manca", async () => {
