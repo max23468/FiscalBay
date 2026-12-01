@@ -673,6 +673,24 @@ describe("righe complete del file", () => {
     ]);
   });
 
+  it("lascia vuoti gli importi economici che eBay non riporta", () => {
+    const order = visible();
+    order.amounts = orderAmounts({
+      shippingMinor: null,
+      marketplaceFeeMinor: 210,
+      ebayTaxMinor: null,
+      refundedMinor: 0,
+      dueSellerMinor: null,
+    });
+    expect(exportRows(order, "item", it_, "Europe/Rome")[0]!.slice(20, 25)).toEqual([
+      "",
+      "2.10",
+      "",
+      "0.00",
+      "",
+    ]);
+  });
+
   it("dopo il segno lascia intatto soltanto un numero semplice", () => {
     for (const value of ["-1,5", "-12.50", "+3", "-0.5", "+1234567"])
       expect([value, formulaLike(value)]).toEqual([value, false]);

@@ -396,16 +396,14 @@ async function runCommitmentPass(ctx: Context, state: SyncRow): Promise<boolean>
       skipped += 1;
       return;
     }
+    // Un impegno ha una sola riga: non può ripeterne l'identità.
     const imageUrl = listing?.imageUrl;
     await record(
       ctx,
       imageUrl
         ? { ...observation, items: observation.items.map((item) => ({ ...item, imageUrl })) }
         : observation,
-    ).catch((error: unknown) => {
-      if (!(error instanceof DuplicateLineIdentity)) throw error;
-      skipped += 1;
-    });
+    );
   });
   if (skipped > 0)
     logFailure({ error: new UpstreamError("invalid_response"), operation: "order_acquisition" });

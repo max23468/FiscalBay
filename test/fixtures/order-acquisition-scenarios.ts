@@ -46,6 +46,8 @@ export const ebay = (
     before?: (url: URL, init?: RequestInit) => unknown;
     /** Impegni d'acquisto della Item Commitment API. */
     commitments?: unknown[];
+    /** Pagine degli impegni, al posto di `commitments`: il cursore di ogni pagina è `pagina-<n>`. */
+    commitmentPages?: unknown[][];
     /** Acquirenti della Order API per ordine; senza voce, l'acquirente sintetico. */
     buyers?: Record<string, string | null>;
   } = {},
@@ -59,7 +61,7 @@ export const ebay = (
     if (url.hostname === "graphqlapi.ebay.com") {
       const { operationName, variables } = JSON.parse(String(init?.body)) as {
         operationName: string;
-        variables: { orderIds?: string[]; listingId?: string };
+        variables: { orderIds?: string[]; listingId?: string; page?: { pageCursor: string } };
       };
       if (operationName === "OrderBuyers")
         return graphqlData({
@@ -76,15 +78,18 @@ export const ebay = (
             }),
           },
         });
-      if (operationName === "SellerItemCommitments")
+      if (operationName === "SellerItemCommitments") {
+        const pages = options.commitmentPages ?? [options.commitments ?? []];
+        const index = variables.page ? Number(variables.page.pageCursor.split("-")[1]) : 0;
         return graphqlData({
           itemCommitments: {
             sellerItemCommitments: {
-              itemCommitments: options.commitments ?? [],
-              pagination: { nextCursor: null },
+              itemCommitments: pages[index] ?? [],
+              pagination: { nextCursor: index + 1 < pages.length ? `pagina-${index + 1}` : null },
             },
           },
         });
+      }
       return graphqlData({
         sellerListings: {
           __typename: "ListingsSuccess",

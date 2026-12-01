@@ -305,6 +305,7 @@ async function prepareDetail(
     if (extra) {
       // La chiamata del lotto conta subito nel budget del giorno: le letture che seguono la vedono.
       batch.reserved = true;
+      // Stryker disable next-line ConditionalExpression: un negozio con il nuovo consenso non rilegge mai la quota `GetOrders` nella stessa esecuzione.
       if (!sourcesOf(ctx).modern) ctx.quota.spent("GetOrders");
     }
     return true;
@@ -387,10 +388,14 @@ async function prepareDetail(
     listings = [];
   }
   if (!reserve(listings.length)) return "budget";
+  // Stryker disable next-line ConditionalExpression: la quota `GetItem` si rilegge soltanto con le immagini da Trading, che con la Listing API non partono.
   if (imageSource === "trading") ctx.quota.spent("GetItem", listings.length);
   const readImage = (id: string) =>
     imageSource === "listing"
-      ? readListing(ctx.access, id).then((listing) => listing?.imageUrl ?? null)
+      ? readListing(ctx.access, id).then(
+          // Stryker disable next-line OptionalChaining: senza inserzione l'errore di accesso finisce nello stesso ripiego senza immagine.
+          (listing) => listing?.imageUrl ?? null,
+        )
       : readItemImage(ctx.access, id);
   const images = new Map([
     ...known,

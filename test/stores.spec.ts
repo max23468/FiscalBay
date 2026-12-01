@@ -134,11 +134,19 @@ it("avvisa prima della scadenza del consenso e, dopo, per al massimo trenta gior
       consentUpdate: false,
     },
   ]);
-  // Prima della lettura del profilo la reputazione non c'è.
+  // Prima della lettura del profilo la reputazione non c'è; ogni dato letto da solo basta.
   await env.DB.prepare(
     "UPDATE ebay_stores SET feedback_positive_percent = NULL, feedback_count = NULL, seller_level = NULL",
   ).run();
   expect((await listStores(env.DB, seller.userId, at))[0]?.feedback).toBeNull();
+  for (const [column, value, reputation] of [
+    ["feedback_count", 5, { positivePercent: null, ratings: 5, level: null }],
+    ["seller_level", "top_rated", { positivePercent: null, ratings: null, level: "top_rated" }],
+  ] as const) {
+    await env.DB.prepare(`UPDATE ebay_stores SET ${column} = ?`).bind(value).run();
+    expect((await listStores(env.DB, seller.userId, at))[0]?.feedback).toEqual(reputation);
+    await env.DB.prepare(`UPDATE ebay_stores SET ${column} = NULL`).run();
+  }
   await setExpiry(new Date(at.getTime() + 30 * day));
   expect((await listStores(env.DB, seller.userId, at))[0]).toMatchObject({
     connection: "active",
@@ -217,6 +225,17 @@ it("invita a ricollegare i negozi con il consenso precedente agli scope nuovi", 
   expect((await listStores(env.DB, seller.userId, at))[0]).toMatchObject({
     reminder: { kind: "expiring" },
     consentUpdate: true,
+  });
+  await env.DB.prepare("UPDATE ebay_store_credentials SET refresh_expires_at = ?")
+    .bind(new Date(at.getTime() + 400 * day).toISOString())
+    .run();
+  // Un consenso scaduto chiede il ricollegamento come tale, senza l'invito per gli scope.
+  await env.DB.prepare("UPDATE ebay_store_credentials SET refresh_expires_at = ?")
+    .bind(at.toISOString())
+    .run();
+  expect((await listStores(env.DB, seller.userId, at))[0]).toMatchObject({
+    connection: "reconnect_required",
+    consentUpdate: false,
   });
   await env.DB.prepare("UPDATE ebay_store_credentials SET refresh_expires_at = ?")
     .bind(new Date(at.getTime() + 400 * day).toISOString())

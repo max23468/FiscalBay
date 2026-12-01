@@ -77,9 +77,12 @@ function sum(values: Array<number | null>): number | null {
  * delle commissioni.
  */
 function orderAmounts(order: FulfillmentOrderDetail, currency: string) {
+  // Stryker disable next-line ArrayDeclaration: un elemento inventato non ha imposte, quindi la somma non cambia.
   const taxes = (order.lineItems ?? []).flatMap((item) =>
-    (item.ebayCollectAndRemitTaxes ?? []).filter((tax) => valueAddedTaxes.has(tax.taxType ?? "")),
+    // Stryker disable next-line ArrayDeclaration: un'imposta inventata non ha tipo e resta esclusa.
+    (item.ebayCollectAndRemitTaxes ?? []).filter((tax) => valueAddedTaxes.has(String(tax.taxType))),
   );
+  // Stryker disable next-line ArrayDeclaration: un rimborso inventato non è concluso e resta escluso.
   const refunds = (order.paymentSummary?.refunds ?? []).filter(
     (refund) => refund.refundStatus === "REFUNDED",
   );
