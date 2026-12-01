@@ -26,6 +26,8 @@ import {
   readReceipt,
   releaseIdentity,
   retryReadback,
+  pageAssets,
+  assertAssetsServed,
   assertTestEvidence,
   assertProductionApproval,
   firstAttempt,
@@ -163,7 +165,8 @@ globalThis.fetch=async(input,options={})=>{
  if(url.hostname!=='fiscalbay.it') throw new Error('Network disabled');
  const override=options.headers?.['cloudflare-workers-version-overrides']?.match(/="([^"]+)"/)?.[1];
  const version=override ?? state.current.versions.find(v=>v.percentage===100)?.version_id;
- return new Response(url.pathname.includes('get-session')?'null':'ok',{headers:{'x-fiscalbay-version':version}});
+ const body=url.pathname.includes('get-session')?'null':url.pathname.startsWith('/assets/')?'':'<script type="module" src="/assets/entry.js"></script>';
+ return new Response(body,{headers:{'x-fiscalbay-version':version}});
 };`,
       );
       const call = (script, args) =>
@@ -357,6 +360,45 @@ describe("pubblicazione riprendibile", () => {
     const result = await publish(manifest, io, receipts.at(-1));
     assert.equal(result.readback, true);
     assert.equal(result.rollbackCompatible, false);
+  });
+
+  it("verifica i file della pagina con le stesse intestazioni dell'HTML", async () => {
+    const html = `<link rel="modulepreload" href="/assets/root-A.js"/><script type="module" src="/assets/entry-B.js"></script>
+      <link rel="icon" href="/assets/logo-C.svg"/><link href="/assets/root-A.js"/><a href="/assets-guida">x</a>
+      <img src="https://cdn.example/assets/fuori.png"/>`;
+    assert.deepEqual(pageAssets(html), [
+      "/assets/root-A.js",
+      "/assets/entry-B.js",
+      "/assets/logo-C.svg",
+    ]);
+    const requests = [];
+    const served = (missing) => async (url, init) => {
+      requests.push([url, init.headers]);
+      return new Response("x", {
+        status: missing.some((asset) => url.endsWith(asset)) ? 404 : 200,
+      });
+    };
+    const headers = { "cloudflare-workers-version-overrides": 'fiscalbay="v2"' };
+    await assertAssetsServed("https://test.example", html, headers, served([]));
+    assert.deepEqual(requests, [
+      ["https://test.example/assets/root-A.js", headers],
+      ["https://test.example/assets/entry-B.js", headers],
+      ["https://test.example/assets/logo-C.svg", headers],
+    ]);
+    // Nella finestra della propagazione la versione serve l'HTML ma non ancora i suoi file.
+    await assert.rejects(
+      assertAssetsServed(
+        "https://test.example",
+        html,
+        headers,
+        served(["root-A.js", "logo-C.svg"]),
+      ),
+      /File della pagina non serviti: \/assets\/root-A\.js, \/assets\/logo-C\.svg\./u,
+    );
+    await assert.rejects(
+      assertAssetsServed("https://test.example", "<p>vuota</p>", headers, served([])),
+      /Pagina senza file/u,
+    );
   });
 
   it("attende la propagazione della versione entro una finestra limitata", async () => {
