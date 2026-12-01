@@ -109,12 +109,23 @@ export function watchNetwork(context: BrowserContext) {
 }
 
 /**
- * Rete ferma: dopo `load`, nessuna richiesta della pagina in corso per 500 ms. Sostituisce
- * `waitForLoadState("networkidle")`, che Playwright ritira all'evento `load` se è scattato prima e
- * nel frattempo sono partite richieste, senza poi riarmarlo: su WebKit lento accade con i testi
- * della lingua importati da `entry.client` prima dell'idratazione, e l'attesa non finisce più.
+ * Rete ferma e pagina idratata: dopo `load`, nessuna richiesta della pagina in corso per 500 ms.
+ * Sostituisce `waitForLoadState("networkidle")`, che Playwright ritira all'evento `load` se è
+ * scattato prima e nel frattempo sono partite richieste, senza poi riarmarlo: su WebKit lento
+ * accade con i testi della lingua importati da `entry.client` prima dell'idratazione, e l'attesa
+ * non finisce più. La rete ferma non basta per un clic: un pulsante ancora senza React lo perde.
  */
 export async function networkIdle(page: Page) {
+  await networkQuiet(page);
+  // Con gli script dell'app, React prende il corpo della pagina soltanto a idratazione conclusa.
+  await page.waitForFunction(
+    () =>
+      !document.querySelector('script[type="module"]')
+      || Object.keys(document.body).some((key) => key.startsWith("__reactProps$")),
+  );
+}
+
+async function networkQuiet(page: Page) {
   const pages = traffic.get(page.context());
   if (!pages) throw new Error("Rete del contesto non osservata: chiamare watchNetwork(context).");
   await page.waitForLoadState("load");
