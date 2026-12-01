@@ -2,7 +2,11 @@ import { env } from "cloudflare:workers";
 import { describe, expect, it, vi } from "vitest";
 
 import { listAnomalies } from "../app/domain/admin-operations.server";
-import { quotaAnomalies, readEbayQuotas } from "../app/domain/ebay-quotas.server";
+import {
+  bulkDataAnomalies,
+  quotaAnomalies,
+  readEbayQuotas,
+} from "../app/domain/ebay-quotas.server";
 import { readTechnicalMetrics } from "../app/domain/technical-metrics.server";
 import { cpuValues, metricQueries, metricSql, pageCpuQuery } from "../app/metrics-queries";
 import { at, hour, later, admin, audit, act, setupScenarios } from "./fixtures/admin-scenarios";
@@ -19,23 +23,41 @@ describe("quote delle API eBay", () => {
     ],
   });
 
-  /** EBay sintetico: token dell'applicazione e quote di Trading e Fulfillment. */
+  /**
+   * EBay sintetico: token dell'applicazione, quote di Trading e Fulfillment dalla App Insights API
+   * e le soglie di trasferimento dei dati indicate.
+   */
   function analytics(
     trading: ReturnType<typeof daily>[],
     fulfillment = [daily("sell.fulfillment", 10)],
+    thresholds: unknown[] = [],
   ) {
     const calls: string[] = [];
-    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+    const limits = (apiContext: string, apiName: string, resources: ReturnType<typeof daily>[]) =>
+      resources.map((resource) => ({
+        apiContext,
+        apiName,
+        rateLimitTarget: resource.name,
+        rates: resource.rates.map(({ reset, ...rate }) => ({ ...rate, resetAt: reset })),
+      }));
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input instanceof Request ? input.url : input));
       calls.push(url.pathname + url.search);
       if (url.pathname.endsWith("/oauth2/token"))
         return Response.json({ access_token: "app-token" });
-      const context = url.searchParams.get("api_context");
+      const { operationName } = JSON.parse(String(init?.body)) as { operationName: string };
       return Response.json({
-        rateLimits:
-          context === "tradingapi"
-            ? [{ apiContext: "tradingapi", apiName: "TradingAPI", resources: trading }]
-            : [{ apiContext: "sell", apiName: "fulfillment", resources: fulfillment }],
+        data:
+          operationName === "BulkDataThresholds"
+            ? { bulkDataTransferThresholds: { thresholds } }
+            : {
+                applicationApiRateLimits: {
+                  apiRateLimits: [
+                    ...limits("tradingapi", "TradingAPI", trading),
+                    ...limits("sell", "fulfillment", fulfillment),
+                  ],
+                },
+              },
       });
     }) as unknown as typeof fetch;
     return { fetcher, calls };
@@ -80,10 +102,10 @@ describe("quote delle API eBay", () => {
     expect(production!.rows.find((row) => row.resource === "GetUser")).toMatchObject({
       over: false,
     });
-    // Nessuna chiamata per conto dei negozi: soltanto token dell'applicazione e Analytics.
-    expect(
-      over.calls.every((path) => path.includes("oauth2/token") || path.includes("rate_limit")),
-    ).toBe(true);
+    // Nessuna chiamata per conto dei negozi: soltanto token dell'applicazione e App Insights.
+    expect(over.calls.every((path) => path.includes("oauth2/token") || path === "/graphql")).toBe(
+      true,
+    );
     const open = await quotaAnomalies(env.DB, at(now));
     expect(open.map(({ subject, severity }) => ({ subject, severity }))).toEqual([
       { subject: "production:Trading:GetItem", severity: "p1" },
@@ -176,6 +198,59 @@ describe("quote delle API eBay", () => {
         outcome: "unchanged",
       },
     ]);
+  });
+
+  it("legge da App Insights le soglie di trasferimento dei dati e tralascia le API senza consumo", async () => {
+    const window = {
+      aggregationWindowStartsAt: "2026-09-13T00:00:00.000Z",
+      aggregationWindowEndsAt: "2026-09-20T00:00:00.000Z",
+    };
+    const metric = (dataCategory: string, thresholdStatus: string, share: number) => ({
+      dataCategory,
+      thresholdStatus,
+      thresholdPercentage: share,
+      thresholdLimit: 1000,
+      currentCount: share * 10,
+    });
+    const reading = analytics(
+      [daily("GetOrders", 10), daily("AddItem", 0, "2026-09-14T07:00:00.000Z", 5000)],
+      [daily("sell.fulfillment", 10)],
+      [
+        {
+          region: "EU",
+          policyFramework: "BULK_DATA_TRANSFER_POLICY",
+          policyVersion: "1.0",
+          window,
+          metrics: [
+            metric("PersonalData", "WARNING", 82),
+            metric("PersonalFinancialData", "NORMAL", 3),
+          ],
+        },
+      ],
+    );
+    const [production] = await readEbayQuotas(env, reading.fetcher, at(now));
+    // Una chiamata Trading non usata da FiscalBay, senza consumo, non entra nella vista.
+    expect(production!.rows.map((row) => row.resource)).toEqual(["GetOrders", "sell.fulfillment"]);
+    expect(
+      (await bulkDataAnomalies(env.DB, at(now))).map(({ subject, severity, share }) => ({
+        subject,
+        severity,
+        share,
+      })),
+    ).toEqual([{ subject: "production:EU:PersonalData", severity: "p2", share: 0.82 }]);
+    // Una lettura delle soglie non riuscita lascia le quote lette.
+    const failing = analytics([daily("GetOrders", 10)]);
+    const original = failing.fetcher;
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(init?.body).includes("BulkDataThresholds")
+        ? new Response(null, { status: 503 })
+        : original(input, init)) as typeof fetch;
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect((await readEbayQuotas(env, fetcher, at(later(hour))))[0]!.read).toBe("ok");
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("tratta la quota Trading condivisa come una sola, sulle chiamate di FiscalBay", async () => {

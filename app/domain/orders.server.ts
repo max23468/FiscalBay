@@ -7,7 +7,9 @@ import {
 } from "../orders/order-criteria";
 import { buyerTaxKey, taxIdentifierType, taxQuality, taxTypeNames } from "../tax-quality";
 import {
+  orderAmounts,
   type FiscalSituation,
+  type OrderAmounts,
   type PaymentStatus,
   type ShippingStatus,
   type SuggestionView,
@@ -83,6 +85,8 @@ export type VisibleOrder = {
   lastModifiedTime: string;
   currency: string;
   totalMinor: number;
+  /** Dati economici di Fulfillment nella valuta del totale; null finché eBay non li fornisce. */
+  amounts: OrderAmounts | null;
   storeId: string;
   storeName: string;
   marketplaceId: string | null;
@@ -527,7 +531,9 @@ export async function listVisibleOrders(
           LIMIT ?4
        )
        SELECT o.id, o.ebay_order_id, o.creation_time, o.last_modified_time,
-              o.currency, o.total_minor, o.buyer_json, o.payment_status, o.fulfillment_status,
+              o.currency, o.total_minor, o.shipping_minor, o.marketplace_fee_minor,
+              o.ebay_tax_minor, o.refunded_minor, o.due_seller_minor,
+              o.buyer_json, o.payment_status, o.fulfillment_status,
               o.cancel_status, o.store_id, o.marketplace_id, o.is_provisional,
               (SELECT json_object('availability', availability, 'at', observed_at, 'verification', verification)
                  FROM order_tax_checks tc JOIN orders original ON original.id = tc.order_id
@@ -584,6 +590,11 @@ export async function listVisibleOrders(
       last_modified_time: string;
       currency: string;
       total_minor: number;
+      shipping_minor: number | null;
+      marketplace_fee_minor: number | null;
+      ebay_tax_minor: number | null;
+      refunded_minor: number | null;
+      due_seller_minor: number | null;
       buyer_json: string | null;
       payment_status: string | null;
       fulfillment_status: string | null;
@@ -623,6 +634,13 @@ export async function listVisibleOrders(
       lastModifiedTime: row.last_modified_time,
       currency: row.currency,
       totalMinor: row.total_minor,
+      amounts: orderAmounts({
+        shippingMinor: row.shipping_minor,
+        marketplaceFeeMinor: row.marketplace_fee_minor,
+        ebayTaxMinor: row.ebay_tax_minor,
+        refundedMinor: row.refunded_minor,
+        dueSellerMinor: row.due_seller_minor,
+      }),
       storeId: row.store_id,
       storeName: row.store_name,
       marketplaceId: row.marketplace_id,

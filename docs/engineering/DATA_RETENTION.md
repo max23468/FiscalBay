@@ -154,10 +154,13 @@ ordini con le copie dipendenti, letture, pause, marker degli ordini, preferenze 
 consegne Telegram, trasferimenti non eseguiti, segno del negozio e accesso con eBay;
 la riga del negozio resta senza identità eBay né profilo, con i dati eliminati, per
 le righe commerciali che la citano (scelta del negozio Free, trasferimenti eseguiti).
-Per l'acquirente elimina in ogni negozio dell'ambiente gli ordini con il suo token
-eIAS e, per quelli che non lo riportano, con il suo username: è l'unico uso dello
-username per trovare ordini. Il token arriva soltanto da Trading, entro novanta giorni;
-lo username può cambiare, quindi ogni ordine senza token registra l'ultima lettura
+Per l'acquirente elimina in ogni negozio dell'ambiente gli ordini con il suo
+identificativo immutabile o con il suo token eIAS e, per quelli che non riportano
+nessuno dei due, con il suo username: è l'unico uso dello username per trovare
+ordini. L'identificativo arriva dalla Order API o dagli impegni d'acquisto per i
+negozi con il nuovo consenso ([D349](../decisions/DECISION_REGISTER.md)), il token
+soltanto da Trading, entro novanta giorni e fino allo spegnimento del 2027-06-30;
+lo username può cambiare, quindi ogni ordine senza identità registra l'ultima lettura
 dello username e, dopo una settimana, si rilegge da Fulfillment, fino a 50 ordini per
 chiamata del budget della lettura periodica ([D319](../decisions/DECISION_REGISTER.md)).
 I marker di `deleted_order_keys` impediscono il reimport
@@ -180,6 +183,12 @@ riceve più ([stato dei servizi](../operations/OPERATIONS.md#stato-dei-servizi))
 `orders.buyer_eias_token` conserva il solo `Order.EIASToken` delle letture Trading
 già previste. eBay lo documenta come stabile anche dopo il cambio dello username
 ([GetOrders](https://developer.ebay.com/Devzone/xml/docs/reference/ebay/GetOrders.html)).
+`orders.buyer_user_id` conserva il solo `buyer.userId` della Order API o
+dell'impegno d'acquisto, l'identificativo immutabile dell'utente eBay; per i
+suggerimenti un ordine si collega a un altro con l'uno o con l'altro. Le stesse
+regole del token valgono per l'identificativo. I dati economici dell'ordine
+(spedizione, commissioni, IVA riscossa da eBay, rimborsi e dovuto al venditore)
+sono importi dell'ordine, senza dati dell'acquirente, e seguono la sua conservazione.
 Non è un token di accesso. Non vengono interrogati altri endpoint del buyer,
 creati buyer globali o usati nome, username, email e indirizzo per collegare ordini.
 Il campo non viene restituito al browser e viene eliminato con l'ordine. La sua

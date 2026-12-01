@@ -191,14 +191,19 @@ export function OrdersNotices({ data }: { data: OrdersPageData }) {
               />
             );
           case "consent-expiring":
+          case "consent-update":
             return (
               <StatusAlert
                 key={`${notice.kind}:${notice.storeId}`}
                 tone="info"
-                title={t.orders.consentExpiringTitle(notice.storeName)}
+                title={(notice.kind === "consent-update"
+                  ? t.orders.consentUpdateTitle
+                  : t.orders.consentExpiringTitle)(notice.storeName)}
               >
                 <span className="grid justify-items-start gap-3">
-                  {t.orders.consentExpiringBody(date(notice.at, "date"))}
+                  {(notice.kind === "consent-update"
+                    ? t.orders.consentUpdateBody
+                    : t.orders.consentExpiringBody)(date(notice.at, "date"))}
                   {/* Il consenso è ancora valido: il ricollegamento parte subito dalla
                       schermata preparatoria, fuori dalle route dell'app. Con eBay che non
                       risponde resta sospeso, come in Negozi. */}

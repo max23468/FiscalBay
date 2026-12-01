@@ -562,6 +562,37 @@ function prepareOrderWrites(input: {
         .bind(...scope, orderId, observation.buyerEiasToken),
     );
   }
+  // Un identificativo letto non si cancella con una lettura che non lo porta.
+  if (observation.buyerUserId) {
+    add(
+      db
+        .prepare(`UPDATE orders SET buyer_user_id = ?4
+        WHERE id = ?3 AND buyer_user_id IS NOT ?4 AND ${guarded}`)
+        .bind(...scope, orderId, observation.buyerUserId),
+    );
+  }
+  // Dati economici di Fulfillment: la lettura più recente li sostituisce, una più vecchia no.
+  if (observation.amounts) {
+    const amounts = observation.amounts;
+    add(
+      db
+        .prepare(`UPDATE orders SET shipping_minor = ?4, marketplace_fee_minor = ?5,
+            ebay_tax_minor = ?6, refunded_minor = ?7, due_seller_minor = ?8
+          WHERE id = ?3 AND last_modified_time <= ?9 AND ${guarded}
+            AND (shipping_minor IS NOT ?4 OR marketplace_fee_minor IS NOT ?5
+              OR ebay_tax_minor IS NOT ?6 OR refunded_minor IS NOT ?7 OR due_seller_minor IS NOT ?8)`)
+        .bind(
+          ...scope,
+          orderId,
+          amounts.shippingMinor,
+          amounts.marketplaceFeeMinor,
+          amounts.ebayTaxMinor,
+          amounts.refundedMinor,
+          amounts.dueSellerMinor,
+          observation.lastModifiedTime,
+        ),
+    );
+  }
   for (const original of absorbed) {
     // Conserva le osservazioni fiscali originali; copia solo i valori correnti sul definitivo.
     add(

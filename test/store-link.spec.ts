@@ -18,11 +18,14 @@ import { openToken, refreshStoreToken } from "../app/integrations/ebay/seller-cr
 import {
   startStoreLink as beginLink,
   claimStoreLinkSession,
+  ebayStoreScopes,
+  grantsStoreScopes,
 } from "../app/integrations/ebay/store-link.server";
 import { loader as loadHome } from "../app/routes/orders";
 import { action as signIn } from "../app/routes/sign-in";
 import { action as startStoreLink, loader as loadStoreLink } from "../app/routes/store-link";
 import { loader as loadStores } from "../app/routes/stores";
+import { tradingShutdownAt } from "../app/view-models";
 import {
   emailLink,
   emailSender,
@@ -33,12 +36,13 @@ import {
 import { accessError, accessForm, homeFor } from "./fixtures/account-route-fixtures";
 import { now, resetDatabase } from "./fixtures/database-fixtures";
 import {
+  syntheticBuyerUserId,
   syntheticEbay,
   syntheticOrderId,
   syntheticStoreLogo,
   syntheticStoreUrl,
-  syntheticStoreXml,
-  syntheticUserXml,
+  syntheticFeedback,
+  syntheticStandards,
   withSandbox,
 } from "./fixtures/ebay-fixtures";
 import {
@@ -112,6 +116,27 @@ describe("autorizzazione eBay data in registrazione", () => {
       "accesso-sintetico",
     );
     expect(await activate(owner.userId)).toBeNull();
+    expect((await listStores(env.DB, owner.userId))[0]!.consentUpdate).toBe(false);
+  });
+
+  it("una concessione salvata prima degli scope nuovi collega il negozio da aggiornare", async () => {
+    const owner = await grantFor("concessione-precedente@example.invalid");
+    await env.DB.prepare("UPDATE ebay_signup_grants SET scopes = NULL").run();
+    expect(await activate(owner.userId)).toBe("collegato");
+    const [store] = await listStores(env.DB, owner.userId, issued);
+    expect(store!.consentUpdate).toBe(true);
+    expect(store!.reminder).toEqual({ kind: "update", at: tradingShutdownAt });
+    const saved = await env.DB.prepare("SELECT scopes FROM ebay_store_credentials").first<{
+      scopes: string;
+    }>();
+    expect(grantsStoreScopes(saved!.scopes)).toBe(false);
+    // Registra gli scope che quei consensi chiedevano, gli stessi che vale un valore assente.
+    expect(saved!.scopes.split(" ")).toEqual([
+      "https://api.ebay.com/oauth/api_scope",
+      "https://api.ebay.com/oauth/api_scope/commerce.identity.readonly",
+      "https://api.ebay.com/oauth/api_scope/sell.fulfillment.readonly",
+      "https://api.ebay.com/oauth/api_scope/commerce.notification.subscription",
+    ]);
   });
 
   it("attende email confermata e profilo completo", async () => {
@@ -484,15 +509,26 @@ describe("collegamento negozio eBay", () => {
       expect(new URL(callback.headers.get("location")!).searchParams.get("environment")).toBe(
         ebayEnvironment === "sandbox" ? "sandbox" : null,
       );
-      expect(provider.mock.calls.map(([url]) => new URL(String(url)).hostname)).toEqual(
+      // Token, identità, recenti, profilo (negozio, standard del venditore, token dell'applicazione
+      // e feedback), impegni d'acquisto, storico, dettaglio e acquirenti: le API GraphQL hanno un
+      // host proprio per ambiente.
+      const [api, apiz, graphql] =
         ebayEnvironment === "sandbox"
-          ? [
-              "api.sandbox.ebay.com",
-              "apiz.sandbox.ebay.com",
-              ...Array(7).fill("api.sandbox.ebay.com"),
-            ]
-          : ["api.ebay.com", "apiz.ebay.com", ...Array(7).fill("api.ebay.com")],
-      );
+          ? ["api.sandbox.ebay.com", "apiz.sandbox.ebay.com", "graphqlapi.sandbox.ebay.com"]
+          : ["api.ebay.com", "apiz.ebay.com", "graphqlapi.ebay.com"];
+      expect(provider.mock.calls.map(([url]) => new URL(String(url)).hostname)).toEqual([
+        api,
+        apiz,
+        api,
+        api,
+        api,
+        api,
+        api,
+        graphql,
+        api,
+        api,
+        graphql,
+      ]);
     }
     const { results: stores } = await env.DB.prepare(
       `SELECT id, ebay_environment, ebay_account_id, ebay_user_id
@@ -620,6 +656,12 @@ describe("collegamento negozio eBay", () => {
       "https://api.ebay.com/oauth/api_scope/commerce.identity.readonly",
       "https://api.ebay.com/oauth/api_scope/sell.fulfillment.readonly",
       "https://api.ebay.com/oauth/api_scope/commerce.notification.subscription",
+      // Le sostitute di Trading: tutte in lettura, `sell.stores` soltanto per il logo (D349).
+      "https://api.ebay.com/oauth/api_scope/sell.order.read",
+      "https://api.ebay.com/oauth/api_scope/sell.commitment.read",
+      "https://api.ebay.com/oauth/api_scope/sell.listing.read",
+      "https://api.ebay.com/oauth/api_scope/sell.stores",
+      "https://api.ebay.com/oauth/api_scope/sell.analytics.readonly",
     ]);
     expect(authorize.searchParams.get("code_challenge_method")).toBe("S256");
     expect(authorize.searchParams.get("locale")).toBe("it-IT");
@@ -637,10 +679,12 @@ describe("collegamento negozio eBay", () => {
       "http://localhost:5173/app/ordini?negozio=collegato",
     );
     expect(callback.headers.get("cache-control")).toBe("no-store");
-    expect(ebay).toHaveBeenCalledTimes(9);
+    expect(ebay).toHaveBeenCalledTimes(11);
 
+    // Con il nuovo consenso il CF viene soltanto da Fulfillment e l'acquirente ha l'identità
+    // immutabile della Order API (D349).
     const stored = await env.DB.prepare(
-      `SELECT wm.user_id, s.ebay_user_id, o.ebay_order_id, o.total_minor,
+      `SELECT wm.user_id, s.ebay_user_id, o.ebay_order_id, o.total_minor, o.buyer_user_id,
               ti.identifier_type, ti.issuing_country, ti.source
          FROM workspace_members wm
          JOIN ebay_stores s ON s.workspace_id = wm.workspace_id
@@ -653,9 +697,10 @@ describe("collegamento negozio eBay", () => {
         ebay_user_id: "ebay-user-sintetico",
         ebay_order_id: syntheticOrderId,
         total_minor: 1250,
+        buyer_user_id: syntheticBuyerUserId,
         identifier_type: "CODICE_FISCALE",
         issuing_country: null,
-        source: "ebay_trading_get_orders",
+        source: "ebay_fulfillment",
       },
     ]);
 
@@ -696,7 +741,7 @@ describe("collegamento negozio eBay", () => {
     expect(stolenReplay.headers.get("location")).toBe(
       "http://localhost:5173/app/ordini?negozio=errore",
     );
-    expect(ebay).toHaveBeenCalledTimes(9);
+    expect(ebay).toHaveBeenCalledTimes(11);
   });
 
   it("mostra il profilo del negozio eBay e lo rilegge una volta a settimana", async () => {
@@ -706,14 +751,15 @@ describe("collegamento negozio eBay", () => {
       storeCallback(`state=${state}&code=codice-sintetico`, owner.cookie),
       env,
       syntheticEbay({
-        store: () => new Response(syntheticStoreXml),
-        user: () =>
-          new Response(
-            syntheticUserXml
-              .replace("<FeedbackScore>42", "<FeedbackScore>1500")
-              .replace("100.0", "99.8")
-              .replace("<StoreOwner>false</StoreOwner>", "<TopRatedSeller>true</TopRatedSeller>"),
-          ),
+        storeApi: () =>
+          Response.json({
+            name: "Bottega & Ricambi",
+            description: "Ricambi d'epoca",
+            url: syntheticStoreUrl,
+            logo: { url: syntheticStoreLogo },
+          }),
+        standards: () => Response.json(syntheticStandards("TOP_RATED")),
+        feedback: () => Response.json(syntheticFeedback(99.8, 1500)),
         orders: [
           {
             orderId: "12-profilo",
@@ -737,13 +783,13 @@ describe("collegamento negozio eBay", () => {
       }),
     );
     const [store] = await listStores(env.DB, owner.userId);
-    // Nome e indirizzo delle categorie e del logo non prendono il posto di quelli del negozio.
+    // Negozio dalla Stores API, livello del venditore e valutazioni dei dodici mesi (D350).
     expect(store).toMatchObject({
       name: "Bottega & Ricambi",
       username: "venditore",
       logoUrl: syntheticStoreLogo,
       storeUrl: syntheticStoreUrl,
-      feedback: { score: 1500, positivePercent: 99.8, topRated: true },
+      feedback: { positivePercent: 99.8, ratings: 1500, level: "top_rated" },
       marketplace: "EBAY_DE",
     });
     const [visible] = await listVisibleOrders(env.DB, owner.userId, 10);
@@ -762,41 +808,47 @@ describe("collegamento negozio eBay", () => {
         )
           .bind(store!.id)
           .first<{ granted_at: string }>())!.granted_at,
-        access: { fetcher, configuration: ebayConfiguration(env, "production"), accessToken: "t" },
+        access: {
+          fetcher,
+          configuration: ebayConfiguration(env, "production"),
+          accessToken: "t",
+          scopes: new Set(ebayStoreScopes),
+        },
         now: at,
         budget: { calls: 8, pages: 3 },
       });
     const renamed = () =>
-      new Response(
-        syntheticStoreXml
-          .replace("Bottega &amp; Ricambi", "Nuovo nome")
-          .replace(syntheticStoreLogo, "https://example.invalid/logo.png")
-          .replace(syntheticStoreUrl, "https://ebay.example.invalid/str/x"),
-      );
-    const soon = syntheticEbay({ store: renamed });
+      Response.json({
+        name: "Nuovo nome",
+        url: "https://ebay.example.invalid/str/x",
+        logo: { url: "https://example.invalid/logo.png" },
+      });
+    const soon = syntheticEbay({ storeApi: renamed });
     await acquire(new Date(Date.now() + 60_000), soon);
-    expect(
-      soon.mock.calls.some(
-        ([, init]) => new Headers(init?.headers).get("x-ebay-api-call-name") === "GetStore",
-      ),
-    ).toBe(false);
+    expect(soon.mock.calls.some(([url]) => String(url).includes("/sell/stores/v1/store"))).toBe(
+      false,
+    );
     await acquire(
       new Date(Date.now() + storeProfileRefreshMilliseconds + 60_000),
-      syntheticEbay({ store: renamed, user: () => new Response(null, { status: 503 }) }),
+      syntheticEbay({
+        storeApi: renamed,
+        feedback: () => new Response(null, { status: 503 }),
+        standards: () => new Response(null, { status: 503 }),
+      }),
     );
     expect((await listStores(env.DB, owner.userId))[0]).toMatchObject({
       name: "Nuovo nome",
       logoUrl: null,
       storeUrl: null,
-      feedback: { score: 1500, positivePercent: 99.8, topRated: true },
+      feedback: { positivePercent: 99.8, ratings: 1500, level: "top_rated" },
     });
 
     // Eliminati i dati, il profilo non resta.
     expect(await deleteStoreData(env.DB, owner.userId, store!.id, "Nuovo nome")).toBe("done");
     expect(
       await env.DB.prepare(
-        `SELECT store_name, store_logo_url, store_url, feedback_score, feedback_positive_percent,
-                top_rated_seller, store_profile_read_at FROM ebay_stores WHERE id = ?`,
+        `SELECT store_name, store_logo_url, store_url, feedback_positive_percent, feedback_count,
+                seller_level, store_profile_read_at FROM ebay_stores WHERE id = ?`,
       )
         .bind(store!.id)
         .first(),
@@ -804,9 +856,9 @@ describe("collegamento negozio eBay", () => {
       store_name: null,
       store_logo_url: null,
       store_url: null,
-      feedback_score: null,
       feedback_positive_percent: null,
-      top_rated_seller: null,
+      feedback_count: null,
+      seller_level: null,
       store_profile_read_at: null,
     });
   });
@@ -844,61 +896,94 @@ describe("collegamento negozio eBay", () => {
       env,
       ebay,
     );
-    const tradingList = ebay.mock.calls.filter(([, init]) =>
-      String(init?.body).includes("<ModTimeFrom>"),
-    );
-    expect(tradingList).toHaveLength(1);
-    expect(String(tradingList[0]![1]?.body)).toContain(
-      "<OrderRole>Seller</OrderRole><OrderStatus>All</OrderStatus>",
-    );
-    const profileCall = (init?: RequestInit) =>
-      ["GetStore", "GetUser"].includes(
-        new Headers(init?.headers).get("x-ebay-api-call-name") ?? "",
+    // Con il nuovo consenso gli acquisti prima del checkout vengono dagli impegni d'acquisto,
+    // modificati dall'inizio dello storico al collegamento; nessuna chiamata `GetOrders`.
+    const graphql = (operation: string) =>
+      ebay.mock.calls.filter(
+        ([url, init]) =>
+          String(url) === "https://graphqlapi.ebay.com/graphql"
+          && JSON.parse(String(init?.body)).operationName === operation,
       );
+    const commitments = graphql("SellerItemCommitments");
+    expect(commitments).toHaveLength(1);
+    expect(new Headers(commitments[0]![1]?.headers).get("authorization")).toBe(
+      "Bearer token-sintetico",
+    );
+    expect(JSON.parse(String(commitments[0]![1]?.body)).variables.first).toMatchObject({
+      maxPageSize: 200,
+      filter: {
+        dateRange: { dateType: "UPDATED" },
+        filter: { includeActive: true, includeLocked: true, includeCompleted: false },
+        sort: { sortField: "UPDATED_AT", sortOrder: "ASC" },
+      },
+    });
+    expect(
+      ebay.mock.calls.filter(
+        ([, init]) => new Headers(init?.headers).get("x-ebay-api-call-name") === "GetOrders",
+      ),
+    ).toEqual([]);
     const request = ([url, init]: Parameters<typeof fetch>) => ({
       url: String(url),
       method: init?.method ?? "GET",
       headers: init?.headers,
       body: init?.body === undefined ? undefined : String(init.body),
     });
-    // Dopo i recenti, nome, logo e indirizzo del negozio con feedback e stato Top Rated, in
-    // parallelo.
-    expect(ebay.mock.calls.filter(([, init]) => profileCall(init)).map(request)).toEqual(
+    const profilePaths = [
+      "/sell/stores/v1/store",
+      "/sell/analytics/v1/seller_standards_profile",
+      "/commerce/feedback/v1/feedback_rating_summary",
+    ];
+    const applicationGrant = (init?: RequestInit) =>
+      String(init?.body).includes("grant_type=client_credentials");
+    const profileCall = ([url, init]: Parameters<typeof fetch>) =>
+      profilePaths.some((path) => String(url).includes(path)) || applicationGrant(init);
+    // Dopo i recenti, in parallelo: negozio e livello del venditore con il token del negozio,
+    // sintesi del feedback con un token dell'applicazione limitato allo scope del feedback.
+    expect(ebay.mock.calls.filter(profileCall).map(request)).toEqual(
       expect.arrayContaining([
         {
-          url: "https://api.ebay.com/ws/api.dll",
-          method: "POST",
-          headers: {
-            "content-type": "text/xml;charset=UTF-8",
-            "x-ebay-api-call-name": "GetStore",
-            "x-ebay-api-siteid": "101",
-            "x-ebay-api-compatibility-level": "1455",
-            "x-ebay-api-iaf-token": "token-sintetico",
-          },
-          body:
-            '<?xml version="1.0" encoding="utf-8"?>'
-            + '<GetStoreRequest xmlns="urn:ebay:apis:eBLBaseComponents">'
-            + "<Version>1455</Version><LevelLimit>1</LevelLimit></GetStoreRequest>",
+          url: "https://api.ebay.com/sell/stores/v1/store",
+          method: "GET",
+          headers: { authorization: "Bearer token-sintetico" },
+          body: undefined,
         },
         {
-          url: "https://api.ebay.com/ws/api.dll",
+          url: "https://api.ebay.com/sell/analytics/v1/seller_standards_profile",
+          method: "GET",
+          headers: { authorization: "Bearer token-sintetico" },
+          body: undefined,
+        },
+        {
+          url: "https://api.ebay.com/identity/v1/oauth2/token",
           method: "POST",
           headers: {
-            "content-type": "text/xml;charset=UTF-8",
-            "x-ebay-api-call-name": "GetUser",
-            "x-ebay-api-siteid": "101",
-            "x-ebay-api-compatibility-level": "1455",
-            "x-ebay-api-iaf-token": "token-sintetico",
+            authorization: `Basic ${btoa(`${env.EBAY_CLIENT_ID}:${env.EBAY_CLIENT_SECRET}`)}`,
+            "content-type": "application/x-www-form-urlencoded",
           },
-          body:
-            '<?xml version="1.0" encoding="utf-8"?>'
-            + '<GetUserRequest xmlns="urn:ebay:apis:eBLBaseComponents">'
-            + "<Version>1455</Version></GetUserRequest>",
+          body: new URLSearchParams({
+            grant_type: "client_credentials",
+            scope: "https://api.ebay.com/oauth/api_scope/commerce.feedback.readonly",
+          }).toString(),
+        },
+        {
+          url: expect.stringMatching(
+            /^https:\/\/api\.ebay\.com\/commerce\/feedback\/v1\/feedback_rating_summary\?user_id=venditore&filter=ratingType%3AOVERALL_EXPERIENCE%2ClookbackPeriodInDays%3A365$/u,
+          ),
+          method: "GET",
+          headers: { authorization: "Bearer token-sintetico" },
+          body: undefined,
         },
       ]),
     );
     const requests = ebay.mock.calls
-      .filter(([, init]) => !String(init?.body).includes("<ModTimeFrom>") && !profileCall(init))
+      .filter(
+        ([url, init]) =>
+          !profileCall([url, init])
+          && !(
+            String(url) === "https://graphqlapi.ebay.com/graphql"
+            && String(init?.body).includes("SellerItemCommitments")
+          ),
+      )
       .map(([url, init]) => ({
         url: String(url),
         method: init?.method ?? "GET",
@@ -938,32 +1023,28 @@ describe("collegamento negozio eBay", () => {
       },
       fulfillmentList("lastmodifieddate"),
       fulfillmentList("creationdate"),
+      // Il CF dal dettaglio Fulfillment con il marketplace dell'ordine, l'unica fonte fiscale.
       {
-        url: "https://api.ebay.com/sell/fulfillment/v1/order/12-%3C0%3E%261",
+        url: "https://api.ebay.com/sell/fulfillment/v1/order/12-%3C0%3E%261?fieldGroups=TAX_BREAKDOWN",
         method: "GET",
-        headers: { authorization: "Bearer token-sintetico" },
+        headers: { authorization: "Bearer token-sintetico", "X-EBAY-C-MARKETPLACE-ID": "EBAY_IT" },
         body: undefined,
       },
+      // L'identità immutabile dell'acquirente dalla Order API, a lotti.
       {
-        url: "https://api.ebay.com/ws/api.dll",
+        url: "https://graphqlapi.ebay.com/graphql",
         method: "POST",
         headers: {
-          "content-type": "text/xml;charset=UTF-8",
-          "x-ebay-api-call-name": "GetOrders",
-          "x-ebay-api-siteid": "101",
-          "x-ebay-api-compatibility-level": "1455",
-          "x-ebay-api-iaf-token": "token-sintetico",
+          authorization: "Bearer token-sintetico",
+          "content-type": "application/json",
+          "x-ebay-c-marketplace-id": "EBAY_IT",
         },
-        body:
-          '<?xml version="1.0" encoding="utf-8"?>'
-          + '<GetOrdersRequest xmlns="urn:ebay:apis:eBLBaseComponents">'
-          + "<Version>1455</Version><DetailLevel>ReturnAll</DetailLevel>"
-          + "<OrderRole>Seller</OrderRole><OrderStatus>All</OrderStatus>"
-          + "<OrderIDArray><OrderID>12-&lt;0&gt;&amp;1</OrderID></OrderIDArray>"
-          + "<Pagination><EntriesPerPage>100</EntriesPerPage><PageNumber>1</PageNumber></Pagination>"
-          + "</GetOrdersRequest>",
+        body: expect.stringContaining(
+          '"operationName":"OrderBuyers","query":"query OrderBuyers($orderIds: [ID!]!)',
+        ),
       },
     ]);
+    expect(JSON.parse(requests.at(-1)!.body!).variables).toEqual({ orderIds: ["12-<0>&1"] });
     // I recenti partono dall'istante del collegamento, con la sovrapposizione; lo storico copre
     // i trenta giorni precedenti.
     const filters = [requests[2]!, requests[3]!].map(({ url }) =>
@@ -1010,9 +1091,10 @@ describe("collegamento negozio eBay", () => {
     }));
     const ebay = syntheticEbay({ orders });
     await handleAuthRequest(storeCallback(`state=${state}&code=codice`, cookie), env, ebay);
-    // Token e identità, poi entro il budget di otto tre pagine, quattro dettagli e una sola
-    // lettura fiscale Trading per tutti, più il profilo del negozio, che non scala il budget.
-    expect(ebay).toHaveBeenCalledTimes(12);
+    // Token e identità, poi entro il budget di otto tre pagine (recenti, impegni d'acquisto e
+    // storico), quattro dettagli e una sola lettura degli acquirenti per tutti, più le quattro
+    // chiamate del profilo del negozio, che non scalano il budget.
+    expect(ebay).toHaveBeenCalledTimes(14);
     expect(await env.DB.prepare("SELECT COUNT(*) AS total FROM orders").first()).toEqual({
       total: 4,
     });
@@ -1206,6 +1288,9 @@ describe("collegamento negozio eBay", () => {
     expect(Date.parse(row!.access_expires_at!) - grantedAt).toBe(7200 * 1000);
     expect(Date.parse(row!.refresh_expires_at!) - grantedAt).toBe(47_304_000 * 1000);
     expect(row!.rejected_at).toBeNull();
+    // Il consenso registra gli scope chiesti: quelli che sostituiscono Trading compresi.
+    expect(row!.scopes!.split(" ")).toEqual([...ebayStoreScopes]);
+    expect(grantsStoreScopes(row!.scopes)).toBe(true);
   });
 
   it("riconosce lo stesso negozio dopo un cambio di nome eBay e rinnova il consenso", async () => {
@@ -1268,17 +1353,17 @@ describe("collegamento negozio eBay", () => {
   });
 
   it.each([
-    { response: "HTTP 503", xml: "<Errore/>", status: 503, failure: "unavailable" },
+    { response: "HTTP 503", body: "{}", status: 503, failure: "unavailable" },
     {
-      response: "Ack Failure",
-      xml: "<GetOrdersResponse><Ack>Failure</Ack></GetOrdersResponse>",
+      response: "errori GraphQL",
+      body: JSON.stringify({ errors: [{ message: "sintetico" }] }),
       status: 200,
-      failure: "invalid_response",
+      failure: "rejected",
     },
-    { response: "XML inatteso", xml: "<Errore/>", status: 200, failure: "invalid_response" },
+    { response: "JSON inatteso", body: "<Errore/>", status: 200, failure: "invalid_response" },
   ])(
-    "conserva ordine e collegamento quando Trading risponde $response",
-    async ({ xml, status, failure }) => {
+    "conserva ordine, CF e collegamento quando la Order API risponde $response",
+    async ({ body, status, failure }) => {
       const { cookie, userId } = await verifiedSession("import-fallito@example.invalid");
       const state = (await beginStoreLink(cookie)).searchParams.get("state");
       const log = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -1286,7 +1371,10 @@ describe("collegamento negozio eBay", () => {
         const callback = await handleAuthRequest(
           storeCallback(`state=${state}&code=codice`, cookie),
           env,
-          syntheticEbay({ trading: () => new Response(xml, { status }) }),
+          syntheticEbay({
+            graphql: (operation) =>
+              operation === "OrderBuyers" ? new Response(body, { status }) : undefined,
+          }),
         );
         expect(callback.headers.get("location")).toBe(
           "http://localhost:5173/app/ordini?negozio=collegato",
@@ -1313,9 +1401,14 @@ describe("collegamento negozio eBay", () => {
       expect(await env.DB.prepare("SELECT ebay_order_id FROM orders").all()).toMatchObject({
         results: [{ ebay_order_id: syntheticOrderId }],
       });
+      // Il CF viene dal dettaglio Fulfillment, separato dalla lettura dell'acquirente; il
+      // dettaglio resta da completare per l'identità.
       expect(await env.DB.prepare("SELECT COUNT(*) AS total FROM tax_identifiers").first()).toEqual(
-        { total: 0 },
+        { total: 1 },
       );
+      expect(await env.DB.prepare("SELECT buyer_user_id FROM orders").first()).toEqual({
+        buyer_user_id: null,
+      });
       expect(
         await env.DB.prepare(
           "SELECT detail_for, detail_error, detail_attempts FROM order_source_refs",

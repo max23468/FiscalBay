@@ -19,19 +19,23 @@ export async function orderSuggestions(
   if (!ids.length) return new Map();
   const { results } = await db
     .prepare(`WITH targets AS (
-    SELECT o.id, o.creation_time, o.buyer_eias_token, s.workspace_id
+    SELECT o.id, o.creation_time, o.buyer_eias_token, o.buyer_user_id, s.workspace_id
       FROM orders o JOIN ebay_stores s ON s.id = o.store_id
       JOIN workspace_members wm ON wm.workspace_id = s.workspace_id
      WHERE wm.user_id = ?1 AND s.ebay_environment = ?2
        AND o.id IN (SELECT value FROM json_each(?3))
        AND o.merged_into IS NULL AND o.retention_until > ?4 AND ${consultableStore("s")}
        AND ${activeEntitlementSql("s.workspace_id", "?4")}
-  ) SELECT target.id AS target_id, target.buyer_eias_token,
+  ) SELECT target.id AS target_id,
+      COALESCE(target.buyer_user_id, target.buyer_eias_token) AS buyer_identity,
       o.id AS source_id, o.ebay_order_id, o.creation_time,
       ${storeNameSql("s")} AS store_name,
       t.identifier_type, t.issuing_country, t.value, t.source
     FROM targets target
-    LEFT JOIN orders o ON o.buyer_eias_token = target.buyer_eias_token
+    -- Identificativo immutabile della Order API o token eIAS di Trading: lo stesso acquirente
+    -- può avere ordini letti con l'uno e con l'altro.
+    LEFT JOIN orders o ON (o.buyer_user_id = target.buyer_user_id
+        OR o.buyer_eias_token = target.buyer_eias_token)
       AND o.id <> target.id AND o.creation_time < target.creation_time
       AND ${listedOrder("o", "?4")}
       AND EXISTS (SELECT 1 FROM ebay_stores allowed WHERE allowed.id = o.store_id
@@ -45,7 +49,7 @@ export async function orderSuggestions(
     .bind(userId, environment, JSON.stringify(ids), now.toISOString())
     .all<{
       target_id: string;
-      buyer_eias_token: string | null;
+      buyer_identity: string | null;
       source_id: string | null;
       ebay_order_id: string;
       creation_time: string;
@@ -61,7 +65,7 @@ export async function orderSuggestions(
     if (!output.has(row.target_id))
       output.set(row.target_id, {
         suggestions: [],
-        suggestionStatus: row.buyer_eias_token ? "none" : "identity_missing",
+        suggestionStatus: row.buyer_identity ? "none" : "identity_missing",
       });
     if (!row.identifier_type) continue;
     const kind = taxIdentifierType(row.identifier_type, row.issuing_country);

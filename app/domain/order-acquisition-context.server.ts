@@ -1,9 +1,31 @@
 import { logFailure } from "../errors";
-import type { EbayAccess } from "../integrations/ebay/environment.server";
+import { grants, type EbayAccess } from "../integrations/ebay/environment.server";
+import { graphqlOperation } from "../integrations/ebay/graphql.server";
 import type { UpstreamError } from "../integrations/http.server";
 import { dayMilliseconds } from "../time";
+import { tradingShutdownAt } from "../view-models";
 import { recordOrderObservation } from "./order-import.server";
 import type { OrderObservation } from "./order-observation.server";
+
+/**
+ * Fonti di un'esecuzione (D349). Con il nuovo consenso acquisti prima del checkout, identità
+ * dell'acquirente e immagini vengono dalle API moderne; senza, da Trading fino allo spegnimento e
+ * poi da nessuna fonte. Ordini pagati e dati fiscali restano su Fulfillment in ogni caso.
+ */
+export type AcquisitionSources = { modern: boolean; trading: boolean };
+
+export function acquisitionSources(access: EbayAccess, at: string): AcquisitionSources {
+  const modern = ["sell.order.read", "sell.commitment.read", "sell.listing.read"].every((scope) =>
+    grants(access, scope),
+  );
+  return { modern, trading: !modern && at < tradingShutdownAt };
+}
+
+/** Fonti dell'esecuzione, dal consenso del suo accesso quando il contesto non le porta. */
+export function sourcesOf(ctx: Context): AcquisitionSources {
+  ctx.sources ??= acquisitionSources(ctx.access, ctx.at);
+  return ctx.sources;
+}
 
 // Stato di un'esecuzione dell'acquisizione, condiviso da passate e dettaglio.
 
@@ -22,6 +44,8 @@ export type Context = {
   budget: AcquisitionBudget;
   /** Budget giornaliero delle chiamate Trading con quota propria. */
   quota: CallBudget;
+  /** API da cui l'esecuzione legge acquisti, acquirenti e immagini; assenti, da `sourcesOf`. */
+  sources?: AcquisitionSources;
   /** Ordini comparsi per la prima volta durante l'esecuzione. */
   created: number;
 };
@@ -125,8 +149,10 @@ export function countedCall(input: RequestInfo | URL, init?: RequestInit): strin
   );
   const trading = headers.get("x-ebay-api-call-name");
   if (trading) return trading;
-  const url = input instanceof Request ? input.url : String(input);
-  return new URL(url).pathname.startsWith("/sell/fulfillment/") ? "order" : null;
+  const url = new URL(input instanceof Request ? input.url : String(input));
+  // Le API GraphQL hanno un solo endpoint: la chiamata è l'operazione dichiarata nel corpo.
+  if (url.hostname.startsWith("graphqlapi.")) return graphqlOperation(init?.body);
+  return url.pathname.startsWith("/sell/fulfillment/") ? "order" : null;
 }
 
 const dayOf = (at: Date) => at.toISOString().slice(0, 10);

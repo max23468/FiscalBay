@@ -1,6 +1,11 @@
 import { logFailure } from "../errors";
 import type { Language } from "../i18n";
-import { ebayConfiguration, type EbayAccess } from "../integrations/ebay/environment.server";
+import {
+  earlierStoreScopes,
+  ebayConfiguration,
+  grantedScopes,
+  type EbayAccess,
+} from "../integrations/ebay/environment.server";
 import {
   openToken,
   refreshStoreToken,
@@ -9,6 +14,7 @@ import {
   type SellerTokens,
 } from "../integrations/ebay/seller-credentials.server";
 import {
+  ebayStoreScopes,
   exchangeStoreConsent,
   type EbayStoreIdentity,
   type StoreConsent,
@@ -122,14 +128,15 @@ async function renewedAccess(
 ): Promise<EbayAccess | null> {
   if ((await refreshStoreToken({ env, storeId, fetcher, now })) !== "refreshed") return null;
   const row = await env.DB.prepare(
-    "SELECT access_token FROM ebay_store_credentials WHERE store_id = ?",
+    "SELECT access_token, scopes FROM ebay_store_credentials WHERE store_id = ?",
   )
     .bind(storeId)
-    .first<{ access_token: string }>();
+    .first<{ access_token: string; scopes: string | null }>();
   return {
     fetcher,
     configuration: ebayConfiguration(env, ebayEnvironment),
     accessToken: await openToken(env, storeId, "access", row!.access_token),
+    scopes: grantedScopes(row!.scopes),
   };
 }
 
@@ -154,7 +161,7 @@ export async function linkConsentedStore(input: {
   if (!storeId) return "altro-spazio";
   // Nel Free un negozio oltre a quello attivo entra in pausa prima della prima lettura.
   await applyFreePlan(environment.DB, userId, issued);
-  await saveStoreCredentials(environment, storeId, consent.tokens, now);
+  await saveStoreCredentials(environment, storeId, consent.tokens, now, consent.scopes);
 
   // Il collegamento è già riuscito: un errore nella prima acquisizione non lo annulla. Qui si
   // leggono soltanto i recenti e la prima pagina dello storico; il resto prosegue in background.
@@ -202,8 +209,8 @@ export async function saveSignupGrant(
   await env.DB.prepare(
     `INSERT INTO ebay_signup_grants
        (ebay_user_id, username, language, access_token, access_expires_at, refresh_token,
-        refresh_expires_at, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        refresh_expires_at, expires_at, scopes)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(ebay_user_id) DO UPDATE SET
        username = excluded.username,
        language = excluded.language,
@@ -211,8 +218,11 @@ export async function saveSignupGrant(
        access_expires_at = excluded.access_expires_at,
        refresh_token = excluded.refresh_token,
        refresh_expires_at = excluded.refresh_expires_at,
-       expires_at = excluded.expires_at`,
+       expires_at = excluded.expires_at,
+       scopes = excluded.scopes`,
   )
+    // La registrazione con eBay chiede gli scope del login e quelli del negozio: gli stessi del
+    // collegamento.
     .bind(
       grant.ebayUserId,
       grant.username,
@@ -222,6 +232,7 @@ export async function saveSignupGrant(
       await sealToken(env, owner, "refresh", grant.tokens.refreshToken),
       grant.tokens.refreshExpiresAt,
       new Date(now.getTime() + signupGrantMilliseconds).toISOString(),
+      ebayStoreScopes.join(" "),
     )
     .run();
 }
@@ -234,6 +245,7 @@ type SignupGrantRow = {
   access_expires_at: string;
   refresh_token: string;
   refresh_expires_at: string;
+  scopes: string | null;
 };
 
 export type SignupGrantOutcome = StoreLinkOutcome | "lista-attesa" | "sospeso";
@@ -289,16 +301,18 @@ export async function activateSignupGrant(input: {
     refreshExpiresAt: grant.refresh_expires_at,
   };
   const configuration = ebayConfiguration(env, "production");
+  const scopes = grant.scopes === null ? earlierStoreScopes : grant.scopes.split(" ");
   return linkConsentedStore({
     env,
     userId,
     consent: {
       identity: { userId: grant.ebay_user_id, username: grant.username ?? undefined },
       tokens,
+      scopes,
       // Il token di accesso dura due ore e l'attesa fino a un giorno: scaduto, si rinnova.
       access:
         grant.access_expires_at > issued.toISOString()
-          ? { fetcher, configuration, accessToken }
+          ? { fetcher, configuration, accessToken, scopes: new Set(scopes) }
           : null,
     },
     ebayEnvironment: "production",

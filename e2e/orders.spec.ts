@@ -597,9 +597,9 @@ test.describe("area reale", () => {
       const up = columns.getByRole("button", {
         name: it ? `Sposta su: ${other}` : `Move up: ${other}`,
       });
-      for (let moves = 0; moves < 24; moves++) await up.click();
+      for (let moves = 0; moves < 29; moves++) await up.click();
       await expect(
-        section.getByText(it ? `${other} in posizione 1 di 28.` : `${other} in position 1 of 28.`),
+        section.getByText(it ? `${other} in posizione 1 di 33.` : `${other} in position 1 of 33.`),
       ).toBeAttached();
       // L'anteprima tabellare segue colonne e ordine scelti.
       const preview = section.getByRole("region", {

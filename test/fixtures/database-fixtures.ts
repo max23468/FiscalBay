@@ -202,6 +202,11 @@ type CredentialsRow = {
   /** Senza un valore proprio scade insieme al token di accesso. */
   refreshExpiresAt?: string;
   grantedAt?: string;
+  /**
+   * Scope del consenso separati da spazi; senza valore, un consenso precedente alla loro
+   * registrazione.
+   */
+  scopes?: string | null;
 };
 
 /** Credenziali eBay sintetiche di un negozio, eseguibili con `run()` o dentro un `batch`. */
@@ -212,12 +217,14 @@ export function insertCredentials({
   refreshToken = "r",
   refreshExpiresAt = accessExpiresAt,
   grantedAt = now,
+  scopes = null,
 }: CredentialsRow) {
   return env.DB.prepare(
     `INSERT INTO ebay_store_credentials
-       (store_id, access_token, access_expires_at, refresh_token, refresh_expires_at, granted_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  ).bind(storeId, accessToken, accessExpiresAt, refreshToken, refreshExpiresAt, grantedAt);
+       (store_id, access_token, access_expires_at, refresh_token, refresh_expires_at, granted_at,
+        scopes)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).bind(storeId, accessToken, accessExpiresAt, refreshToken, refreshExpiresAt, grantedAt, scopes);
 }
 
 /** Pausa sintetica di un negozio, eseguibile con `run()` o dentro un `batch`. */

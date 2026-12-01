@@ -75,6 +75,8 @@ export const supportModules = new Set([
   "app/domain/store-state.server.ts",
   "app/errors.ts",
   "app/i18n.ts",
+  "app/integrations/ebay/graphql.server.ts",
+  "app/integrations/ebay/order-api.server.ts",
   "app/integrations/ebay/trading.server.ts",
   "app/integrations/http.server.ts",
   "app/limits.ts",

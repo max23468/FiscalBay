@@ -823,6 +823,7 @@ it.each([
         detail_attempts: attempts,
         marketplace_id: null,
         creation_time: now,
+        buyer_user_id: null,
       },
     );
     expect(

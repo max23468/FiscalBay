@@ -4,14 +4,26 @@ import type { Language } from "../../i18n";
 import { base64Url } from "../../sealed.server";
 import type { EbayEnvironment } from "../../view-models";
 import { upstreamJson } from "../http.server";
-import { ebayConfiguration, requestToken, type EbayAccess } from "./environment.server";
+import {
+  ebayConfiguration,
+  grantedScopes,
+  requestToken,
+  type EbayAccess,
+} from "./environment.server";
 import type { SellerTokens } from "./seller-credentials.server";
 
 // Il collegamento del negozio non chiede l'email: resta separato dal login eBay. Le notifiche
-// servono soltanto a sottoscrivere `ORDER_CONFIRMATION` del venditore (D235).
+// servono soltanto a sottoscrivere `ORDER_CONFIRMATION` del venditore (D235). Ordini, impegni
+// d'acquisto, inserzioni, negozio e standard del venditore sostituiscono Trading (D349):
+// `sell.stores` consentirebbe anche modifiche, ma FiscalBay ne usa soltanto la lettura del logo.
 export const ebayStoreGrantScopes = [
   "https://api.ebay.com/oauth/api_scope/sell.fulfillment.readonly",
   "https://api.ebay.com/oauth/api_scope/commerce.notification.subscription",
+  "https://api.ebay.com/oauth/api_scope/sell.order.read",
+  "https://api.ebay.com/oauth/api_scope/sell.commitment.read",
+  "https://api.ebay.com/oauth/api_scope/sell.listing.read",
+  "https://api.ebay.com/oauth/api_scope/sell.stores",
+  "https://api.ebay.com/oauth/api_scope/sell.analytics.readonly",
 ] as const;
 
 export const ebayStoreScopes = [
@@ -19,6 +31,12 @@ export const ebayStoreScopes = [
   "https://api.ebay.com/oauth/api_scope/commerce.identity.readonly",
   ...ebayStoreGrantScopes,
 ] as const;
+
+/** Il consenso registrato comprende tutti gli scope chiesti oggi al collegamento. */
+export function grantsStoreScopes(value: string | null): boolean {
+  const granted = grantedScopes(value);
+  return ebayStoreScopes.every((scope) => granted.has(scope));
+}
 
 const linkSessionTtlMilliseconds = 10 * 60 * 1000;
 
@@ -184,6 +202,8 @@ export async function recordStoreLinkOutcome(
 export type StoreConsent = {
   identity: EbayStoreIdentity;
   tokens: SellerTokens;
+  /** Scope chiesti con il consenso: eBay li concede tutti o nessuno. */
+  scopes: readonly string[];
   access: EbayAccess | null;
 };
 
@@ -215,6 +235,12 @@ export async function exchangeStoreConsent(
         issued.getTime() + token.refresh_token_expires_in * 1000,
       ).toISOString(),
     },
-    access: { fetcher, configuration, accessToken: token.access_token },
+    scopes: ebayStoreScopes,
+    access: {
+      fetcher,
+      configuration,
+      accessToken: token.access_token,
+      scopes: new Set(ebayStoreScopes),
+    },
   };
 }

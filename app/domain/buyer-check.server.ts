@@ -38,7 +38,8 @@ export async function checkBuyerNames(ctx: Context): Promise<void> {
   const { results } = await ctx.db
     .prepare(
       `SELECT ebay_order_id FROM orders INDEXED BY orders_buyer_check
-        WHERE store_id = ? AND buyer_eias_token IS NULL AND is_provisional = 0
+        WHERE store_id = ? AND buyer_eias_token IS NULL AND buyer_user_id IS NULL
+          AND is_provisional = 0
           AND merged_into IS NULL AND marketplace_id IS NOT NULL AND creation_time > ?
           AND (buyer_checked_at IS NULL OR buyer_checked_at <= ?)
         ORDER BY buyer_checked_at IS NOT NULL, buyer_checked_at, creation_time, ebay_order_id

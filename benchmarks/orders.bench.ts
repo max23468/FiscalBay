@@ -39,6 +39,7 @@ function syntheticOrder(index: number): VisibleOrder {
     lastModifiedTime: detail.lastModifiedDate,
     currency: "EUR",
     totalMinor: 1299,
+    amounts: null,
     storeId: "s",
     storeName: "Negozio sintetico",
     marketplaceId: "EBAY_IT",

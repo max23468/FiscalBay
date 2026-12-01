@@ -133,6 +133,7 @@ export function orderView(order: VisibleOrder): OrderView {
       listingId: listingId(item.stableKey),
     })),
     totalMinor: order.totalMinor,
+    amounts: order.amounts,
     currency: order.currency,
     payment: sourceStatus<PaymentStatus>(order.summary.payment, order.summary.orderPaymentStatus),
     shipping: sourceStatus<ShippingStatus>(

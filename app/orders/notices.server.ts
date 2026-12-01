@@ -2,11 +2,17 @@ import type { orderAllowance } from "../domain/grants.server";
 import { ebayOutage, readsFailing, type StoreStatus } from "../domain/stores.server";
 import type { EbayEnvironment, OrdersNotice } from "../view-models";
 
+const reminderOrder: Record<NonNullable<StoreStatus["reminder"]>["kind"], number> = {
+  expired: 0,
+  expiring: 1,
+  update: 2,
+};
+
 /**
  * Avvisi in cima agli Ordini, dai negozi dell'ambiente mostrato e dalla quota: eBay che non
- * risponde o chiamate sospese per manutenzione, collegamenti scaduti o in scadenza, letture ferme
- * di un negozio nella vista, lista d'attesa o sblocchi esauriti e importazione dello storico in
- * corso.
+ * risponde o chiamate sospese per manutenzione, collegamenti scaduti, in scadenza o da aggiornare
+ * con la nuova autorizzazione, letture ferme di un negozio nella vista, lista d'attesa o sblocchi
+ * esauriti e importazione dello storico in corso.
  */
 export function ordersNotices({
   stores,
@@ -43,17 +49,17 @@ export function ordersNotices({
           },
         ]
       : []),
-    // Prima i collegamenti già scaduti, poi quelli in scadenza.
+    // Prima i collegamenti già scaduti, poi quelli in scadenza, poi quelli da aggiornare.
     ...stores
       .flatMap((store) =>
         store.reminder ? [{ id: store.id, name: store.name, ...store.reminder }] : [],
       )
-      .toSorted((a, b) => (a.kind === b.kind ? 0 : a.kind === "expired" ? -1 : 1))
+      .toSorted((a, b) => reminderOrder[a.kind] - reminderOrder[b.kind])
       .map((store): OrdersNotice =>
         store.kind === "expired"
           ? { kind: "store-issue", storeId: store.id, storeName: store.name }
           : {
-              kind: "consent-expiring",
+              kind: store.kind === "update" ? "consent-update" : "consent-expiring",
               storeId: store.id,
               storeName: store.name,
               at: store.at,

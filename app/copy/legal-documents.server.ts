@@ -184,7 +184,7 @@ export const legalDocuments: Record<Language, Record<"termini" | "privacy", Lega
                 "Finché l’account esiste",
               ],
               [
-                "Negozi eBay: identità e nome del negozio, autorizzazione cifrata, stato delle letture",
+                "Negozi eBay: identità, nome e logo del negozio, valutazioni e livello del venditore, autorizzazione cifrata, stato delle letture",
                 "Leggere gli ordini (contratto)",
                 "Fino allo scollegamento o all’eliminazione del negozio",
               ],
@@ -518,7 +518,7 @@ export const legalDocuments: Record<Language, Record<"termini" | "privacy", Lega
                 "As long as the account exists",
               ],
               [
-                "eBay stores: store identity and name, encrypted authorisation, read status",
+                "eBay stores: store identity, name and logo, seller ratings and level, encrypted authorisation, read status",
                 "Reading orders (contract)",
                 "Until the store is disconnected or deleted",
               ],

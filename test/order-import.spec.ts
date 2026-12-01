@@ -993,3 +993,46 @@ it("rende esplicite sovrapposizioni parziali, identità mancanti e più candidat
     ),
   ).toMatchObject({ outcome: "unchanged", issue: "partial_overlap" });
 });
+
+it("i dati economici seguono la lettura Fulfillment più recente", async () => {
+  const amounts = (fee: number) => ({
+    shippingMinor: 490,
+    marketplaceFeeMinor: fee,
+    ebayTaxMinor: 0,
+    refundedMinor: 0,
+    dueSellerMinor: 2500,
+  });
+  const stored = () =>
+    env.DB.prepare(
+      `SELECT shipping_minor, marketplace_fee_minor, ebay_tax_minor, refunded_minor,
+              due_seller_minor FROM orders WHERE ebay_order_id = 'D-1'`,
+    ).first();
+  await recordOrderObservation(env.DB, target(), observation({ amounts: amounts(300) }));
+  // Una lettura più vecchia non sostituisce gli importi; una più recente sì.
+  await recordOrderObservation(
+    env.DB,
+    target(),
+    observation({ lastModifiedTime: "2026-09-10T10:30:00Z", amounts: amounts(100) }),
+  );
+  expect(await stored()).toEqual({
+    shipping_minor: 490,
+    marketplace_fee_minor: 300,
+    ebay_tax_minor: 0,
+    refunded_minor: 0,
+    due_seller_minor: 2500,
+  });
+  await recordOrderObservation(
+    env.DB,
+    target(),
+    observation({ lastModifiedTime: "2026-09-10T12:00:00Z", amounts: amounts(250) }),
+  );
+  expect(await stored()).toMatchObject({ marketplace_fee_minor: 250 });
+  const [order] = await listVisibleOrders(env.DB, "u-a", 50, "production", new Date(now));
+  expect(order?.amounts).toEqual({
+    shippingMinor: 490,
+    marketplaceFeeMinor: 250,
+    ebayTaxMinor: 0,
+    refundedMinor: 0,
+    netMinor: 2250,
+  });
+});

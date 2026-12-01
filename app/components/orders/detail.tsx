@@ -23,7 +23,19 @@ import { formatAmount, type Language } from "../../i18n";
 import { ebayListingHref, ebayOrderHref } from "../../orders/ebay-links";
 import { exportOrderHref, exportSection } from "../../orders/export-scope";
 import type { OrdersAccount, SecondaryActions } from "../../orders/page-data";
-import { itemPrice, marketplaceLabel, type OrderView } from "../../view-models";
+import { itemPrice, marketplaceLabel, type OrderAmounts, type OrderView } from "../../view-models";
+
+/** Importi economici forniti da eBay, nell'ordine del riepilogo; un rimborso nullo non compare. */
+function amountRows(order: OrderView): Array<[keyof OrderAmounts, number]> {
+  const amounts = order.amounts;
+  if (!amounts) return [];
+  return (
+    ["shippingMinor", "marketplaceFeeMinor", "ebayTaxMinor", "refundedMinor", "netMinor"] as const
+  ).flatMap((key) => {
+    const value = amounts[key];
+    return value === null || (key === "refundedMinor" && value === 0) ? [] : [[key, value]];
+  });
+}
 import { BuyerAddress, EmailLink, ItemThumbnail, PhoneNumber } from "./card";
 import { FiscalCodes, FiscalNotes, MissingOrderHelp, type FiscalProps } from "./fiscal";
 import {
@@ -140,6 +152,12 @@ function OrderDetail({ order }: { order: OrderView }) {
                 {formatAmount(order.totalMinor, order.currency, language)}
               </dd>
             </div>
+            {amountRows(order).map(([key, value]) => (
+              <div key={key} className={row}>
+                <dt className="text-muted-foreground">{t.order.amounts[key]}</dt>
+                <dd className="font-code">{formatAmount(value, order.currency, language)}</dd>
+              </div>
+            ))}
             <div className={row}>
               <dt className="text-muted-foreground">{t.order.created}</dt>
               <dd>

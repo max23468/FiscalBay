@@ -40,13 +40,57 @@ export type OrdersNotice =
   | { kind: "waitlist"; purchase: boolean }
   | { kind: "store-issue"; storeId: string; storeName: string }
   | {
-      kind: "consent-expiring";
+      /** `consent-update`: consenso valido senza gli scope che sostituiscono Trading. */
+      kind: "consent-expiring" | "consent-update";
       storeId: string;
       storeName: string;
       at: string;
       ebayEnvironment: EbayEnvironment;
     }
   | { kind: "importing"; count: number };
+
+/**
+ * Reputazione del venditore (D350): percentuale positiva e valutazioni ricevute negli ultimi dodici
+ * mesi, livello nel programma standard di eBay. Ogni dato manca finché eBay non lo restituisce.
+ */
+export type SellerReputation = {
+  positivePercent: number | null;
+  ratings: number | null;
+  level: "top_rated" | "above_standard" | "below_standard" | null;
+};
+
+/**
+ * Dati economici dell'ordine da Fulfillment, in unità minori della valuta del totale (D333). Il
+ * netto è quanto resta al venditore: dovuto prima delle commissioni, meno commissioni eBay e
+ * rimborsi conclusi; manca se manca uno dei tre.
+ */
+export type OrderAmounts = {
+  shippingMinor: number | null;
+  marketplaceFeeMinor: number | null;
+  ebayTaxMinor: number | null;
+  refundedMinor: number | null;
+  netMinor: number | null;
+};
+
+/** Importi salvati come dati economici; null se eBay non ne ha fornito nessuno. */
+export function orderAmounts(stored: {
+  shippingMinor: number | null;
+  marketplaceFeeMinor: number | null;
+  ebayTaxMinor: number | null;
+  refundedMinor: number | null;
+  dueSellerMinor: number | null;
+}): OrderAmounts | null {
+  const { dueSellerMinor, ...shown } = stored;
+  if (dueSellerMinor === null && Object.values(shown).every((value) => value === null)) return null;
+  const netMinor =
+    dueSellerMinor !== null && shown.marketplaceFeeMinor !== null && shown.refundedMinor !== null
+      ? dueSellerMinor - shown.marketplaceFeeMinor - shown.refundedMinor
+      : null;
+  return { ...shown, netMinor };
+}
+
+/** Spegnimento delle API Trading annunciato da eBay, senza proroghe (D348). */
+export const tradingShutdownAt = "2027-06-30T00:00:00.000Z";
 
 /** Ambiente eBay di un negozio, condiviso da server e interfaccia. */
 export type EbayEnvironment = "production" | "sandbox";
@@ -241,6 +285,8 @@ export interface OrderView {
   shipTo: { name: string | null; locality: string | null; country: string | null } | null;
   items: OrderItemView[];
   totalMinor: number;
+  /** Dati economici di Fulfillment; assenti finché eBay non li fornisce. */
+  amounts?: OrderAmounts | null;
   currency: string;
   payment: SourceStatus<PaymentStatus>;
   shipping: SourceStatus<ShippingStatus>;
@@ -282,7 +328,7 @@ export interface StoreView {
   logoUrl?: string | null;
   storeUrl?: string | null;
   /** Feedback del venditore su eBay, quando letto. */
-  feedback?: { score: number; positivePercent: number | null; topRated: boolean } | null;
+  feedback?: SellerReputation | null;
   /** Marketplace prevalente, quando noto. */
   marketplace: string | null;
   /** Negozio dell'ambiente Sandbox di eBay, disponibile solo sul test. */
@@ -306,6 +352,8 @@ export interface StoreView {
   consentExpiresAt: string | null;
   /** Consenso valido che scade entro trenta giorni: il pannello invita a ricollegare. */
   consentExpiring?: boolean;
+  /** Consenso valido senza la nuova autorizzazione: il pannello invita a ricollegare. */
+  consentUpdate?: boolean;
   /** Frequenza prevista della lettura periodica. */
   targetMinutes: number;
   recent: StoreSyncView[];
@@ -337,6 +385,7 @@ export const maxReadNotifications = 50;
 export type NotificationKind =
   | "store-expired"
   | "store-expiring"
+  | "store-update"
   | "ebay-down"
   | "store-read-failed"
   | "inactivity"

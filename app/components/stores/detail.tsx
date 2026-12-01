@@ -16,7 +16,7 @@ import {
 
 import { appHref } from "../../app-links";
 import { formatNumber } from "../../format";
-import { type StoreView } from "../../view-models";
+import { tradingShutdownAt, type StoreView } from "../../view-models";
 import { ReconnectButton, StoreActions } from "./actions";
 import {
   connectionStatus,
@@ -141,6 +141,16 @@ function StoreDetail({ store, data }: { store: StoreView; data: StoresPageData }
           {(store.connection === "paused"
             ? t.stores.consentExpiringPaused
             : t.orders.consentExpiringBody)(date(store.consentExpiresAt, "date"))}
+        </ReconnectNotice>
+      ) : null}
+      {!store.issue && !store.consentExpiring && store.consentUpdate ? (
+        <ReconnectNotice
+          tone="info"
+          title={t.orders.consentUpdateTitle(store.name)}
+          store={store}
+          data={data}
+        >
+          {t.orders.consentUpdateBody(date(tradingShutdownAt, "date"))}
         </ReconnectNotice>
       ) : null}
       {ebayDownFor(data, store) ? (

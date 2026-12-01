@@ -122,23 +122,29 @@ export async function clearCredentialFailures(db: D1Database, storeId: string, g
     .run();
 }
 
-/** Registra un nuovo consenso: sostituisce i token precedenti e annulla un rifiuto registrato. */
+/**
+ * Registra un nuovo consenso con i suoi scope: sostituisce i token precedenti e annulla un rifiuto
+ * registrato.
+ */
 export async function saveStoreCredentials(
   env: Env,
   storeId: string,
   tokens: SellerTokens,
   grantedAt: string,
+  scopes: readonly string[],
 ): Promise<void> {
   await env.DB.prepare(
     `INSERT INTO ebay_store_credentials
-       (store_id, access_token, access_expires_at, refresh_token, refresh_expires_at, granted_at)
-     VALUES (?, ?, ?, ?, ?, ?)
+       (store_id, access_token, access_expires_at, refresh_token, refresh_expires_at, granted_at,
+        scopes)
+     VALUES (?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(store_id) DO UPDATE SET
        access_token = excluded.access_token,
        access_expires_at = excluded.access_expires_at,
        refresh_token = excluded.refresh_token,
        refresh_expires_at = excluded.refresh_expires_at,
        granted_at = excluded.granted_at,
+       scopes = excluded.scopes,
        refreshed_at = NULL,
        rejected_at = NULL,
        credential_failures = 0,
@@ -152,6 +158,7 @@ export async function saveStoreCredentials(
       await sealToken(env, storeId, "refresh", tokens.refreshToken),
       tokens.refreshExpiresAt,
       grantedAt,
+      scopes.join(" "),
     )
     .run();
 }

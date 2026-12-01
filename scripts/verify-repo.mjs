@@ -31,6 +31,9 @@ const fixtureHosts = new Set([
   "apiz.ebay.com",
   "auth.ebay.com",
   "api.sandbox.ebay.com",
+  // Endpoint unico delle API GraphQL di eBay (ordini, impegni, inserzioni, quote).
+  "graphqlapi.ebay.com",
+  "graphqlapi.sandbox.ebay.com",
   "i.ebayimg.com",
   "i.ebayimg.sandbox.ebay.com",
   "api.telegram.org",

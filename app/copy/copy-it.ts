@@ -90,6 +90,9 @@ export const it = {
       expiringTitle: "Autorizzazione in scadenza",
       expiringBody: (store: string, date: string) =>
         `${store}: l’autorizzazione eBay scade il ${date}. Ricollega il negozio entro quella data.`,
+      updateTitle: "Nuova autorizzazione eBay",
+      updateBody: (store: string, date: string) =>
+        `${store}: ricollega il negozio entro il ${date}, quando eBay spegne le API precedenti.`,
       ebayDownTitle: "eBay non risponde",
       ebayDownBody: "La sincronizzazione riprenderà appena eBay torna disponibile.",
       readFailedTitle: "Aggiornamento non riuscito",
@@ -345,6 +348,9 @@ export const it = {
     consentExpiringTitle: (store: string) => `${store}: autorizzazione in scadenza`,
     consentExpiringBody: (date: string) =>
       `L’autorizzazione eBay scade il ${date}. Ricollega il negozio entro quella data per non interrompere la sincronizzazione.`,
+    consentUpdateTitle: (store: string) => `${store}: nuova autorizzazione eBay`,
+    consentUpdateBody: (date: string) =>
+      `Il ${date} eBay spegne le API da cui FiscalBay legge immagini degli articoli, profilo del negozio e acquisti non ancora pagati. Ricollega il negozio entro quella data per continuare a vederli. Ordini e Codici Fiscali restano disponibili.`,
     importingStatus: (count: number) =>
       `Importazione in corso: ${grouped(count)} ${plural(count, "ordine", "ordini")} finora`,
     firstUseTitle: "Nessun negozio collegato",
@@ -389,6 +395,13 @@ export const it = {
     recipient: "Destinatario",
     summary: "Ordine",
     total: "Totale",
+    amounts: {
+      shippingMinor: "Costo di spedizione",
+      marketplaceFeeMinor: "Commissioni eBay",
+      ebayTaxMinor: "IVA riscossa da eBay",
+      refundedMinor: "Rimborsi",
+      netMinor: "Netto",
+    },
     store: "Negozio",
     marketplace: "Marketplace",
     created: "Data ordine",
@@ -441,7 +454,12 @@ export const it = {
     account: "Account eBay",
     feedback: "Feedback",
     positiveFeedback: (percent: string) => `${percent} positivi`,
-    topRated: "Top Rated",
+    ratings: (count: string) => `${count} valutazioni in 12 mesi`,
+    sellerLevel: {
+      top_rated: "Top Rated",
+      above_standard: "Sopra lo standard",
+      below_standard: "Sotto lo standard",
+    },
     openStore: "Apri negozio su eBay",
     connectedSince: "Collegato dal",
     consentUntil: "Scadenza autorizzazione",
@@ -776,6 +794,11 @@ export const it = {
           itemTotal: "Importo articolo",
           currency: "Valuta",
           total: "Totale ordine",
+          shippingCost: "Costo di spedizione",
+          fees: "Commissioni eBay",
+          ebayVat: "IVA riscossa da eBay",
+          refunds: "Rimborsi",
+          net: "Netto",
           payment: "Pagamento",
           shipping: "Spedizione",
           taxCode: "Codice Fiscale",

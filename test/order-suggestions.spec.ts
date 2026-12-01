@@ -84,6 +84,38 @@ describe("suggerimenti fiscali dai precedenti", () => {
     ).toBe("token");
   });
 
+  it("accetta soltanto identificativi dell'acquirente non vuoti entro il limite, senza spazi ai bordi", async () => {
+    // Lo schema nasce al caricamento del modulo: caricato qui, non dipende dai file eseguiti prima.
+    vi.resetModules();
+    const { orderObservationSchema: schema } =
+      await import("../app/domain/order-observation.server");
+    for (const buyerUserId of ["", "  ", "x".repeat(257), 42]) {
+      expect(() => schema.parse({ ...observation(), buyerUserId })).toThrow();
+    }
+    for (const buyerUserId of [undefined, null, "x", "x".repeat(256)]) {
+      expect(schema.parse({ ...observation(), buyerUserId }).buyerUserId).toBe(buyerUserId);
+    }
+    expect(schema.parse({ ...observation(), buyerUserId: " id " }).buyerUserId).toBe("id");
+  });
+
+  it("accetta importi economici interi, non negativi e sicuri, oppure assenti", () => {
+    const amounts = (shippingMinor: unknown) => ({
+      ...observation(),
+      amounts: {
+        shippingMinor,
+        marketplaceFeeMinor: null,
+        ebayTaxMinor: null,
+        refundedMinor: null,
+        dueSellerMinor: null,
+      },
+    });
+    for (const value of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1, "1"])
+      expect(() => orderObservationSchema.parse(amounts(value))).toThrow();
+    for (const value of [null, 0, Number.MAX_SAFE_INTEGER])
+      expect(orderObservationSchema.parse(amounts(value)).amounts?.shippingMinor).toBe(value);
+    expect(orderObservationSchema.parse(observation()).amounts).toBeUndefined();
+  });
+
   it("il payload non aggiunge suggerimenti ai dati già disponibili o ancora da verificare", async () => {
     await premium();
     const previous = await imported("previous", "2026-09-10T00:00:00.000Z", [
@@ -228,6 +260,26 @@ describe("suggerimenti fiscali dai precedenti", () => {
       suggestions: [],
       suggestionStatus: "ambiguous",
     });
+  });
+
+  it("abbina l'acquirente con l'identità della Order API anche senza token eIAS", async () => {
+    await premium();
+    // Ordine letto con Trading: token eIAS e, dalla Order API, l'identità immutabile.
+    await imported("previous", "2026-09-11T00:00:00.000Z", [cf("RSSMRA80A01H501U")], {
+      buyerUserId: "acquirente-immutabile",
+    });
+    // Ordine letto dopo il nuovo consenso: soltanto l'identità immutabile.
+    await imported("other-buyer", "2026-09-12T00:00:00.000Z", [cf("BNCLGU80A01H501Z")], {
+      buyerEiasToken: null,
+      buyerUserId: "altro-acquirente",
+    });
+    const current = await imported("current", "2026-09-13T00:00:00.000Z", [], {
+      buyerEiasToken: null,
+      buyerUserId: "acquirente-immutabile",
+    });
+    expect((await read(current)).get(current)!.suggestions).toMatchObject([
+      { value: "RSSMRA80A01H501U", sourceOrder: "previous" },
+    ]);
   });
 
   it("rilegge fonti di altri negozi dello spazio rispettando ambiente, pausa, eliminazione e retention senza pulizia", async () => {

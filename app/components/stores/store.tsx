@@ -101,18 +101,29 @@ export function LastSync({
 
 export type SectionProps = { store: StoreView };
 
-/** Punteggio e percentuale positiva del feedback, con il badge Top Rated. */
+const levelTones = {
+  top_rated: "success",
+  above_standard: "neutral",
+  below_standard: "warning",
+} as const;
+
+/** Percentuale positiva e valutazioni degli ultimi dodici mesi, con il livello del venditore. */
 export function FeedbackSummary({ feedback }: { feedback: NonNullable<StoreView["feedback"]> }) {
   const { t, language } = useCopy();
+  const parts = [
+    feedback.positivePercent === null
+      ? null
+      : t.stores.positiveFeedback(formatPercent(feedback.positivePercent / 100, language)),
+    feedback.ratings === null ? null : t.stores.ratings(formatNumber(feedback.ratings, language)),
+  ].filter((part) => part !== null);
   return (
     <>
-      <span>
-        <span className="font-code">{formatNumber(feedback.score, language)}</span>
-        {feedback.positivePercent === null
-          ? null
-          : ` · ${t.stores.positiveFeedback(formatPercent(feedback.positivePercent / 100, language))}`}
-      </span>
-      {feedback.topRated ? <StatusBadge tone="success">{t.stores.topRated}</StatusBadge> : null}
+      {parts.length ? <span>{parts.join(" · ")}</span> : null}
+      {feedback.level ? (
+        <StatusBadge tone={levelTones[feedback.level]}>
+          {t.stores.sellerLevel[feedback.level]}
+        </StatusBadge>
+      ) : null}
     </>
   );
 }

@@ -140,7 +140,7 @@ export const stores = {
     username: "vintage_garage_it",
     logoUrl: storeLogo,
     storeUrl: "https://www.ebay.it/str/vintagegarageitalia",
-    feedback: { score: 4_812, positivePercent: 99.8, topRated: true },
+    feedback: { positivePercent: 99.8, ratings: 1_204, level: "top_rated" },
     marketplace: "EBAY_IT",
   },
   outlet: {
@@ -287,6 +287,13 @@ export const seeds: OrderSeed[] = [
       },
     ],
     totalMinor: 18_900,
+    amounts: {
+      shippingMinor: 990,
+      marketplaceFeeMinor: 2_457,
+      ebayTaxMinor: 0,
+      refundedMinor: 0,
+      netMinor: 16_443,
+    },
     currency: "EUR",
     payment: "paid",
     shipping: "shipped",

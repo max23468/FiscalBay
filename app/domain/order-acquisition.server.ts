@@ -1,5 +1,9 @@
 import { logFailure } from "../errors";
-import { ebayConfiguration, type EbayAccess } from "../integrations/ebay/environment.server";
+import {
+  ebayConfiguration,
+  grantedScopes,
+  type EbayAccess,
+} from "../integrations/ebay/environment.server";
 import {
   buildCreationDateFilter,
   buildLastModifiedFilter,
@@ -8,6 +12,13 @@ import {
   readFulfillmentOrders,
   type FulfillmentPage,
 } from "../integrations/ebay/fulfillment.server";
+import {
+  commitmentObservation,
+  readItemCommitments,
+  readListing,
+  type CommitmentPage,
+  type ListingSummary,
+} from "../integrations/ebay/order-api.server";
 import { openToken, rejectCredentials } from "../integrations/ebay/seller-credentials.server";
 import { readTradingOrders, tradingReachDays } from "../integrations/ebay/trading.server";
 import { UpstreamError } from "../integrations/http.server";
@@ -18,10 +29,12 @@ import { servedSql } from "./admission.server";
 import { checkBuyerNames } from "./buyer-check.server";
 import { historyStartSql, storeWorkspaceSql } from "./history-window.server";
 import {
+  acquisitionSources,
   limitKey,
   rateLimitWait,
   record,
   recordRateLimit,
+  sourcesOf,
   spend,
   NotWritable,
   type AcquisitionBudget,
@@ -37,6 +50,7 @@ import {
   stopsReads,
 } from "./order-acquisition-details.server";
 import { DuplicateLineIdentity } from "./order-import.server";
+import type { OrderObservation } from "./order-observation.server";
 import { serviceSetting } from "./service-settings.server";
 import { refreshStoreProfile } from "./store-profile.server";
 import { activeStore, dormantWorkspaceSql, writableStore } from "./store-state.server";
@@ -306,6 +320,101 @@ async function runTradingPass(ctx: Context, state: SyncRow): Promise<boolean> {
   return false;
 }
 
+/**
+ * Titolo e immagine già salvati nel negozio per le inserzioni indicate, da qualunque acquisto: la
+ * chiave stabile di una riga inizia con l'ID dell'inserzione seguito da `-`.
+ */
+export async function knownListings(
+  ctx: Context,
+  listings: readonly string[],
+): Promise<Map<string, ListingSummary>> {
+  const { results } = await ctx.db
+    .prepare(
+      `SELECT l.value AS listing, i.title, i.image_url
+         FROM json_each(?2) l
+         JOIN order_items i ON i.rowid = (SELECT i2.rowid FROM order_items i2
+           JOIN orders o ON o.id = i2.order_id
+          WHERE i2.stable_key > l.value || '-' AND i2.stable_key < l.value || '.'
+            AND o.store_id = ?1 AND o.merged_into IS NULL AND i2.title <> ''
+          ORDER BY i2.image_url IS NULL LIMIT 1)`,
+    )
+    .bind(ctx.storeId, JSON.stringify(listings))
+    .all<{ listing: string; title: string; image_url: string | null }>();
+  return new Map(
+    results.map((row) => [row.listing, { title: row.title, imageUrl: row.image_url }]),
+  );
+}
+
+/**
+ * Legge gli impegni d'acquisto modificati dopo il limite, con la cadenza della passata Trading che
+ * sostituiscono: gli acquisti prima del checkout dei negozi con il nuovo consenso. Le inserzioni
+ * non ancora note si leggono una volta per titolo e immagine. Una passata interrotta dal budget
+ * riparte dal limite precedente: rileggere gli stessi impegni non cambia gli ordini.
+ */
+async function runCommitmentPass(ctx: Context, state: SyncRow): Promise<boolean> {
+  if (state.trading_cursor && state.requested_at === null) {
+    const age = Date.parse(ctx.at) - Date.parse(state.trading_cursor);
+    if (age < (await tradingInterval(ctx))) return true;
+  }
+  const from = state.trading_cursor
+    ? instant(Date.parse(state.trading_cursor) - overlapMilliseconds)
+    : state.history_from;
+  let page: CommitmentPage | null = null;
+  const commitments: CommitmentPage["commitments"] = [];
+  let skipped = 0;
+  do {
+    if (!spend(ctx.budget, 1, 1)) return false;
+    page = await readItemCommitments(
+      ctx.access,
+      page?.next ? { next: page.next } : { from, until: ctx.at },
+    );
+    commitments.push(...page.commitments);
+    skipped += page.skipped;
+  } while (page.next);
+  const listings = [...new Set(commitments.map((item) => item.lineItem.item.itemId))];
+  // Un'inserzione non leggibile resta senza titolo né immagine.
+  const known: Map<string, ListingSummary | null> = await knownListings(ctx, listings);
+  // Le inserzioni mancanti si leggono insieme, con il budget riservato prima: senza budget la
+  // passata riparte dal limite precedente.
+  const missing = listings.filter((id) => !known.has(id));
+  if (!spend(ctx.budget, missing.length)) return false;
+  const summaries = await Promise.all(
+    missing.map((listing) =>
+      readListing(ctx.access, listing).catch((error: unknown) => {
+        if (stopsReads(error)) throw error;
+        return null;
+      }),
+    ),
+  );
+  for (const [index, summary] of summaries.entries()) known.set(missing[index]!, summary);
+  await inSequence(commitments, async (commitment) => {
+    const listing = known.get(commitment.lineItem.item.itemId);
+    let observation: OrderObservation;
+    try {
+      observation = commitmentObservation(commitment, listing?.title ?? "");
+    } catch {
+      skipped += 1;
+      return;
+    }
+    // Un impegno ha una sola riga: non può ripeterne l'identità.
+    const imageUrl = listing?.imageUrl;
+    await record(
+      ctx,
+      imageUrl
+        ? { ...observation, items: observation.items.map((item) => ({ ...item, imageUrl })) }
+        : observation,
+    );
+  });
+  if (skipped > 0)
+    logFailure({ error: new UpstreamError("invalid_response"), operation: "order_acquisition" });
+  await saveState(
+    ctx,
+    "trading_cursor = ?4, trading_end = NULL, trading_page = NULL, trading_total = NULL",
+    ctx.at,
+  );
+  return true;
+}
+
 async function tradingFailure(ctx: Context, error: unknown): Promise<false> {
   if (!(error instanceof UpstreamError)) throw error;
   // La quota `GetOrders` esaurita sospende soltanto Trading: Fulfillment continua.
@@ -455,7 +564,14 @@ export async function acquireOrders(input: {
     return writable ? "busy" : "not_writable";
   }
 
-  const ctx: Context = { ...input, access, at, created: 0, quota };
+  const ctx: Context = {
+    ...input,
+    access,
+    at,
+    created: 0,
+    quota,
+    sources: acquisitionSources(input.access, at),
+  };
   // Esito della lettura dei recenti da registrare; null per un evento o un consenso cambiato.
   let outcome: { ok: boolean; served: boolean } | null = null;
   try {
@@ -466,12 +582,20 @@ export async function acquireOrders(input: {
       if (observation.externalOrderId !== input.confirmedOrderId)
         throw new UpstreamError("invalid_response");
       await record(ctx, observation);
+      const buyer = await db
+        .prepare(
+          `SELECT o.buyer_user_id FROM order_source_refs r JOIN orders o ON o.id = r.order_id
+            WHERE r.store_id = ? AND r.source = 'fulfillment' AND r.external_order_id = ?`,
+        )
+        .bind(storeId, observation.externalOrderId)
+        .first<{ buyer_user_id: string | null }>();
       return (await readDetail(ctx, {
         external_order_id: observation.externalOrderId,
         last_modified_time: observation.lastModifiedTime,
         detail_attempts: 0,
         marketplace_id: observation.marketplaceId ?? null,
         creation_time: observation.creationTime,
+        buyer_user_id: buyer?.buyer_user_id ?? null,
       }))
         ? "complete"
         : "budget";
@@ -480,12 +604,19 @@ export async function acquireOrders(input: {
     // Lettura dei recenti conclusa: l'ultima sincronizzazione del negozio.
     if (recent) await saveState(ctx, "last_success_at = ?3");
     if (recent) await refreshStoreProfile(ctx);
-    // Trading aggiunge gli acquisti prima del checkout: un suo errore lascia la passata da
-    // riprendere senza fermare storico e dettaglio. Le credenziali fermano tutto; la quota
-    // Trading esaurita sospende soltanto Trading.
+    // Impegni d'acquisto o Trading aggiungono gli acquisti prima del checkout: un loro errore
+    // lascia la passata da riprendere senza fermare storico e dettaglio. Le credenziali fermano
+    // tutto; la quota Trading esaurita sospende soltanto Trading. Dopo lo spegnimento di Trading
+    // un negozio senza il nuovo consenso non ha più questa passata.
+    const purchases = sourcesOf(ctx).modern
+      ? runCommitmentPass
+      : sourcesOf(ctx).trading
+        ? runTradingPass
+        : null;
     const trading =
       recent
-      && (await runTradingPass(ctx, state).catch((error: unknown) => tradingFailure(ctx, error)));
+      && (!purchases
+        || (await purchases(ctx, state).catch((error: unknown) => tradingFailure(ctx, error))));
     const history =
       recent && (!!state.history_done_at || (await runPass(ctx, historyPass(ctx, state))));
     const details = !(await callsOff(ctx)) && (await readDetails(ctx));
@@ -533,6 +664,8 @@ export type ActiveStore = {
   store_id: string;
   access_token: string;
   granted_at: string;
+  /** Scope del consenso; null per i consensi precedenti alla loro registrazione. */
+  scopes: string | null;
   ebay_environment: EbayEnvironment;
 };
 
@@ -553,6 +686,7 @@ export async function storeAccess(
       fetcher,
       configuration,
       accessToken: await openToken(env, store.store_id, "access", store.access_token),
+      scopes: grantedScopes(store.scopes),
     };
   } catch {
     await rejectCredentials(env.DB, store.store_id, store.granted_at, now);
@@ -580,7 +714,8 @@ export async function consumeOrderConfirmation(
   now: Date,
 ) {
   const store =
-    await env.DB.prepare(`SELECT c.store_id, c.access_token, c.granted_at, c.access_expires_at, s.ebay_environment
+    await env.DB.prepare(`SELECT c.store_id, c.access_token, c.granted_at, c.scopes, c.access_expires_at,
+      s.ebay_environment
     FROM ebay_store_credentials c JOIN ebay_stores s ON s.id = c.store_id
     WHERE s.id = ?1 AND c.granted_at = ?2 AND s.ebay_environment = ?3 AND ${activeStore("c", "s")}
       AND ${servedSql("s.workspace_id", "?6")}

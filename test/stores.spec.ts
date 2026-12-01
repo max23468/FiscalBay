@@ -2,6 +2,7 @@ import { env } from "cloudflare:workers";
 import { expect, it, onTestFinished, vi } from "vitest";
 
 import { requestOrderBudget } from "../app/domain/deletion-steps.server";
+import { listNotifications } from "../app/domain/notifications.server";
 import { listVisibleOrders } from "../app/domain/orders.server";
 import {
   deleteStoreData,
@@ -20,6 +21,7 @@ import {
   clientAction as settingsClientAction,
 } from "../app/routes/settings";
 import { loader as loadStores, clientAction as storesClientAction } from "../app/routes/stores";
+import { tradingShutdownAt } from "../app/view-models";
 import { syntheticProfile, verifiedSession, profileOf } from "./fixtures/account-fixtures";
 import { homeFor } from "./fixtures/account-route-fixtures";
 import {
@@ -111,7 +113,7 @@ it("avvisa prima della scadenza del consenso e, dopo, per al massimo trenta gior
       username: "venditore",
       logoUrl: null,
       storeUrl: null,
-      feedback: { score: 42, positivePercent: 100, topRated: false },
+      feedback: { positivePercent: 100, ratings: 42, level: "above_standard" },
       ebayEnvironment: "production",
       connection: "active",
       pauseReasons: [],
@@ -129,11 +131,23 @@ it("avvisa prima della scadenza del consenso e, dopo, per al massimo trenta gior
       history: { days: 30, done: true },
       reminder: null,
       consentExpiring: false,
+      consentUpdate: false,
     },
   ]);
-  // Prima della lettura di `GetUser` il feedback non c'è.
-  await env.DB.prepare("UPDATE ebay_stores SET feedback_score = NULL").run();
+  // Prima della lettura del profilo la reputazione non c'è; ogni dato letto da solo basta.
+  await env.DB.prepare(
+    "UPDATE ebay_stores SET feedback_positive_percent = NULL, feedback_count = NULL, seller_level = NULL",
+  ).run();
   expect((await listStores(env.DB, seller.userId, at))[0]?.feedback).toBeNull();
+  for (const [column, value, reputation] of [
+    ["feedback_positive_percent", 99.5, { positivePercent: 99.5, ratings: null, level: null }],
+    ["feedback_count", 5, { positivePercent: null, ratings: 5, level: null }],
+    ["seller_level", "top_rated", { positivePercent: null, ratings: null, level: "top_rated" }],
+  ] as const) {
+    await env.DB.prepare(`UPDATE ebay_stores SET ${column} = ?`).bind(value).run();
+    expect((await listStores(env.DB, seller.userId, at))[0]?.feedback).toEqual(reputation);
+    await env.DB.prepare(`UPDATE ebay_stores SET ${column} = NULL`).run();
+  }
   await setExpiry(new Date(at.getTime() + 30 * day));
   expect((await listStores(env.DB, seller.userId, at))[0]).toMatchObject({
     connection: "active",
@@ -191,6 +205,76 @@ it("avvisa prima della scadenza del consenso e, dopo, per al massimo trenta gior
     connection: "reconnect_required",
     pauseReasons: ["manual"],
     reminder: null,
+  });
+});
+
+it("invita a ricollegare i negozi con il consenso precedente agli scope nuovi", async () => {
+  const seller = await linkedSeller("scope-precedenti@example.invalid");
+  const at = new Date("2027-01-01T00:00:00.000Z");
+  await env.DB.prepare("UPDATE ebay_store_credentials SET scopes = NULL, refresh_expires_at = ?")
+    .bind(new Date(at.getTime() + 400 * day).toISOString())
+    .run();
+  expect((await listStores(env.DB, seller.userId, at))[0]).toMatchObject({
+    connection: "active",
+    reminder: { kind: "update", at: tradingShutdownAt },
+    consentUpdate: true,
+  });
+  // La scadenza del consenso vale prima: ricollegare risolve entrambe.
+  await env.DB.prepare("UPDATE ebay_store_credentials SET refresh_expires_at = ?")
+    .bind(new Date(at.getTime() + 10 * day).toISOString())
+    .run();
+  expect((await listStores(env.DB, seller.userId, at))[0]).toMatchObject({
+    reminder: { kind: "expiring" },
+    consentUpdate: true,
+  });
+  await env.DB.prepare("UPDATE ebay_store_credentials SET refresh_expires_at = ?")
+    .bind(new Date(at.getTime() + 400 * day).toISOString())
+    .run();
+  // Un consenso scaduto chiede il ricollegamento come tale, senza l'invito per gli scope.
+  await env.DB.prepare("UPDATE ebay_store_credentials SET refresh_expires_at = ?")
+    .bind(at.toISOString())
+    .run();
+  expect((await listStores(env.DB, seller.userId, at))[0]).toMatchObject({
+    connection: "reconnect_required",
+    consentUpdate: false,
+  });
+  await env.DB.prepare("UPDATE ebay_store_credentials SET refresh_expires_at = ?")
+    .bind(new Date(at.getTime() + 400 * day).toISOString())
+    .run();
+  // In pausa resta l'invito del pannello, non quello degli Ordini.
+  await pauseStore(env.DB, seller.userId, seller.storeId, at);
+  expect((await listStores(env.DB, seller.userId, at))[0]).toMatchObject({
+    reminder: null,
+    consentUpdate: true,
+  });
+  await resumeStore(env.DB, seller.userId, seller.storeId);
+
+  const home = await homeFor(seller.cookie);
+  expect(!home.notFound && home.page.notices).toEqual([
+    {
+      kind: "consent-update",
+      storeId: seller.storeId,
+      storeName: "venditore",
+      at: tradingShutdownAt,
+      ebayEnvironment: "production",
+    },
+  ]);
+  // La campanella lo ripete nei trenta giorni prima dello spegnimento.
+  const stores = await listStores(env.DB, seller.userId, at);
+  const bell = (when: Date) =>
+    listNotifications(env.DB, seller.userId, stores, "it", "Europe/Rome", when);
+  expect((await bell(at)).filter((item) => item.kind === "store-update")).toEqual([]);
+  expect(
+    (await bell(new Date("2027-06-10T00:00:00.000Z"))).filter(
+      (item) => item.kind === "store-update",
+    ),
+  ).toMatchObject([{ title: "Nuova autorizzazione eBay", href: `negozi/${seller.storeId}` }]);
+
+  // Il ricollegamento registra gli scope nuovi e toglie l'invito.
+  await linkThroughEbay(seller.cookie);
+  expect((await listStores(env.DB, seller.userId))[0]).toMatchObject({
+    reminder: null,
+    consentUpdate: false,
   });
 });
 

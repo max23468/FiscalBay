@@ -63,6 +63,10 @@ export function ebayConfiguration(env: EbayBindings, environment: EbayEnvironmen
     apiOrigin: api,
     ordersUrl: `${api}/sell/fulfillment/v1/order`,
     tradingUrl: `${api}/ws/api.dll`,
+    /** Unico endpoint delle API GraphQL di eBay (ordini, impegni d'acquisto, inserzioni, quote). */
+    graphqlUrl: sandbox
+      ? "https://graphqlapi.sandbox.ebay.com/graphql"
+      : "https://graphqlapi.ebay.com/graphql",
   };
 }
 
@@ -103,15 +107,35 @@ export async function applicationToken(
   configuration: EbayConfiguration,
   fetcher: typeof fetch,
   options: Pick<UpstreamOptions, "timeoutMs"> = {},
+  scope = "https://api.ebay.com/oauth/api_scope",
 ): Promise<string> {
   const token = await requestToken(
     configuration,
     fetcher,
     z.object({ access_token: z.string().min(1).max(8192) }),
-    { grant_type: "client_credentials", scope: "https://api.ebay.com/oauth/api_scope" },
+    { grant_type: "client_credentials", scope },
     { ...options, maxBytes: 16_384 },
   );
   return token.access_token;
+}
+
+/** Scope OAuth di eBay dal suo nome breve, come `sell.order.read`. */
+export const ebayScope = (name: string) => `https://api.ebay.com/oauth/api_scope/${name}`;
+
+/**
+ * Scope dei consensi dati prima che FiscalBay li registrasse: login, identità, Fulfillment e
+ * sottoscrizione delle notifiche.
+ */
+export const earlierStoreScopes: readonly string[] = [
+  "https://api.ebay.com/oauth/api_scope",
+  ebayScope("commerce.identity.readonly"),
+  ebayScope("sell.fulfillment.readonly"),
+  ebayScope("commerce.notification.subscription"),
+];
+
+/** Scope registrati di un consenso; null vale per gli scope dei consensi precedenti. */
+export function grantedScopes(value: string | null): ReadonlySet<string> {
+  return new Set(value === null ? earlierStoreScopes : value.split(" "));
 }
 
 /** Ciò che serve a una chiamata seller: il token viaggia solo verso `configuration.apiOrigin`. */
@@ -119,7 +143,14 @@ export type EbayAccess = {
   fetcher: typeof fetch;
   configuration: EbayConfiguration;
   accessToken: string;
+  /** Scope concessi dal negozio; assenti, valgono quelli dei consensi precedenti. */
+  scopes?: ReadonlySet<string>;
 };
+
+/** Il consenso del negozio comprende lo scope indicato con il nome breve. */
+export function grants(access: EbayAccess, name: string): boolean {
+  return (access.scopes ?? grantedScopes(null)).has(ebayScope(name));
+}
 
 /**
  * URL restituito da eBay (per esempio il link `next`) accettato solo se HTTPS, sulla stessa origine

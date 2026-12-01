@@ -93,6 +93,15 @@ export function exportRecords(
   const billing = buyer?.billingAddress ?? buyer?.shipTo?.address;
   const tax = taxCells(order);
   const total = minorToDecimal(order.totalMinor, order.currency);
+  const amount = (value: number | null | undefined) =>
+    value === null || value === undefined ? "" : minorToDecimal(value, order.currency);
+  const economics = {
+    shippingCost: amount(order.amounts?.shippingMinor),
+    fees: amount(order.amounts?.marketplaceFeeMinor),
+    ebayVat: amount(order.amounts?.ebayTaxMinor),
+    refunds: amount(order.amounts?.refundedMinor),
+    net: amount(order.amounts?.netMinor),
+  };
   const common = {
     order: order.ebayOrderId,
     date: exportDateTime(order.creationTime, timeZone),
@@ -132,6 +141,7 @@ export function exportRecords(
         // Stryker disable next-line StringLiteral: per ordine la colonna non entra nel file.
         itemTotal: "",
         total,
+        ...economics,
       },
     ];
   // Un ordine senza articoli letti resta comunque nel file, con il suo totale.
@@ -147,6 +157,10 @@ export function exportRecords(
         ? minorToDecimal(item.totalMinor, order.currency)
         : "",
     total: index === 0 ? total : "",
+    // Gli importi dell'ordine, come il totale, compaiono una volta sola.
+    ...(index === 0
+      ? economics
+      : { shippingCost: "", fees: "", ebayVat: "", refunds: "", net: "" }),
   }));
 }
 

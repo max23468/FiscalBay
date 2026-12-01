@@ -101,7 +101,7 @@ export async function dispatchStoreSyncs(env: Env, now = new Date()): Promise<st
       `SELECT *, (polled_at IS NULL OR requested_at IS NOT NULL OR polled_at <=
                 CASE WHEN dormant THEN ?6 WHEN premium THEN ?7 ELSE ?8 END) AS due
        FROM (
-       SELECT c.store_id, c.access_token, c.granted_at, s.ebay_environment,
+       SELECT c.store_id, c.access_token, c.granted_at, c.scopes, s.ebay_environment,
               ss.polled_at, ss.requested_at,
               -- Dopo una lettura non riuscita l'arretrato attende la cadenza del piano.
               (EXISTS (SELECT 1 FROM sync_runs sr WHERE sr.store_id = c.store_id
@@ -335,7 +335,7 @@ async function serveStore(
 ): Promise<Deferral | null> {
   const at = now.toISOString();
   const store = await env.DB.prepare(
-    `SELECT c.store_id, c.access_token, c.granted_at, s.ebay_environment
+    `SELECT c.store_id, c.access_token, c.granted_at, c.scopes, s.ebay_environment
        FROM ebay_store_credentials c
        JOIN ebay_stores s ON s.id = c.store_id
        JOIN sync_state ss ON ss.store_id = c.store_id
