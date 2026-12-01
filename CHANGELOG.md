@@ -2,7 +2,23 @@
 
 Modifiche rilevanti di FiscalBay 2.x. Le versioni `rc` sono release candidate interne del test; la Production riceve soltanto versioni pubblicate con il proprio rilascio, con il giorno scritto dalla promozione. Le parti «Novità» e «What's new» di una versione sono la pagina Novità dell'app.
 
-## [2.1.2]
+## [2.1.2] - 2026-12-01
+
+### Novità
+
+#### Correzioni
+
+- **Sincronizzazione eBay.** Se una lettura richiede più tempo, FiscalBay prosegue nei turni successivi dal punto raggiunto.
+
+### What's new
+
+#### Fixes
+
+- **eBay sync.** When a sync needs more time, FiscalBay continues from where it left off on the next run.
+
+### Altre modifiche
+
+- Home e FAQ chiariscono i formati di esportazione e come importare un CSV in Excel. La pagina Sicurezza è più concisa.
 
 ## [2.1.1] - 2026-12-01
 
