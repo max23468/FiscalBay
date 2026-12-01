@@ -290,7 +290,10 @@ test.describe("area reale", () => {
       await page.goto(pagePath(prefix, "/app/ordini"));
       await networkIdle(page);
       await expect(deleteButton()).toBeVisible();
-      // Termini da accettare: la pagina di completamento offre lo stesso flusso.
+      // Termini da accettare: la pagina di completamento offre lo stesso flusso. Gli Ordini si
+      // rileggono quando la finestra riprende il focus, e dopo la modifica la rilettura porterebbe
+      // all'accesso mentre la prova lo apre: si lasciano prima di cambiare i dati.
+      await page.goto("about:blank");
       await writeLocalDatabase(`DELETE FROM terms_acceptances WHERE user_id = '${id}';`);
       await page.goto(pagePath(prefix, "/accesso"));
       await networkIdle(page);

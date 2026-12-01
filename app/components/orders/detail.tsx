@@ -1,4 +1,3 @@
-import { cn } from "cn";
 import { useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
 
@@ -111,7 +110,8 @@ function Recipient({ order }: { order: OrderView }) {
 function OrderDetail({ order }: { order: OrderView }) {
   const { t, language } = useCopy();
   const date = useDate();
-  const row = "grid min-w-0 gap-0.5 [overflow-wrap:anywhere]";
+  // In alto anche accanto a un valore su più righe, come il nome lungo di un negozio.
+  const row = "grid min-w-0 content-start gap-0.5 [overflow-wrap:anywhere]";
   const missing = <span className="text-muted-foreground">{t.orders.notProvided}</span>;
   const billing = billingCopyText(order, language, t);
   return (
@@ -170,7 +170,7 @@ function OrderDetail({ order }: { order: OrderView }) {
                 <dd>{marketplaceLabel(order.marketplace)}</dd>
               </div>
             ) : null}
-            <div className={cn(row, "col-span-2")}>
+            <div className={row}>
               <dt className="text-muted-foreground">{t.order.store}</dt>
               <dd className="text-pretty break-words">{order.storeName}</dd>
             </div>
