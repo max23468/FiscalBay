@@ -372,7 +372,8 @@ async function runCommitmentPass(ctx: Context, state: SyncRow): Promise<boolean>
     skipped += page.skipped;
   } while (page.next);
   const listings = [...new Set(commitments.map((item) => item.lineItem.item.itemId))];
-  const known = await knownListings(ctx, listings);
+  // Un'inserzione non leggibile resta senza titolo né immagine.
+  const known: Map<string, ListingSummary | null> = await knownListings(ctx, listings);
   // Le inserzioni mancanti si leggono insieme, con il budget riservato prima: senza budget la
   // passata riparte dal limite precedente.
   const missing = listings.filter((id) => !known.has(id));
@@ -385,8 +386,7 @@ async function runCommitmentPass(ctx: Context, state: SyncRow): Promise<boolean>
       }),
     ),
   );
-  for (const [index, summary] of summaries.entries())
-    if (summary) known.set(missing[index]!, summary);
+  for (const [index, summary] of summaries.entries()) known.set(missing[index]!, summary);
   await inSequence(commitments, async (commitment) => {
     const listing = known.get(commitment.lineItem.item.itemId);
     let observation: OrderObservation;

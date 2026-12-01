@@ -82,6 +82,9 @@ describe("suggerimenti fiscali dai precedenti", () => {
     expect(
       orderObservationSchema.parse({ ...observation(), buyerEiasToken: " token " }).buyerEiasToken,
     ).toBe("token");
+  });
+
+  it("accetta soltanto identificativi dell'acquirente non vuoti entro il limite, senza spazi ai bordi", () => {
     for (const buyerUserId of ["", "  ", "x".repeat(257), 42]) {
       expect(() => orderObservationSchema.parse({ ...observation(), buyerUserId })).toThrow();
     }

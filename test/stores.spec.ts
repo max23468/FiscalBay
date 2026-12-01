@@ -140,6 +140,7 @@ it("avvisa prima della scadenza del consenso e, dopo, per al massimo trenta gior
   ).run();
   expect((await listStores(env.DB, seller.userId, at))[0]?.feedback).toBeNull();
   for (const [column, value, reputation] of [
+    ["feedback_positive_percent", 99.5, { positivePercent: 99.5, ratings: null, level: null }],
     ["feedback_count", 5, { positivePercent: null, ratings: 5, level: null }],
     ["seller_level", "top_rated", { positivePercent: null, ratings: null, level: "top_rated" }],
   ] as const) {

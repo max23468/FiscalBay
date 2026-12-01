@@ -331,8 +331,8 @@ async function prepareDetail(
     if (fulfillmentOnly) {
       // Unica fonte: un campo malformato rimanda la versione come un errore di lettura. Un'assenza
       // si registra come tale, senza togliere i valori già osservati.
-      const values = marketplaceId ? fulfillmentTaxIdentifiers(payload) : [];
-      if (marketplaceId)
+      if (marketplaceId) {
+        const values = fulfillmentTaxIdentifiers(payload);
         observation = {
           ...observation,
           taxIdentifiers: {
@@ -342,6 +342,7 @@ async function prepareDetail(
             values,
           },
         };
+      }
     } else if (qualifiedMarketplace) {
       // Un campo fiscale malformato non impedisce il fallback sulla seconda fonte.
       let values: ReturnType<typeof fulfillmentTaxIdentifiers> | undefined;

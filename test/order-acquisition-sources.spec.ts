@@ -248,12 +248,13 @@ it("legge gli impegni con la cadenza del negozio, a pagine, e prosegue senza le 
   expect(await acquireModern(requested, hours(2))).toBe("complete");
   expect(operations(requested)).toEqual(["SellerItemCommitments"]);
 
-  // Dopo la cadenza: due pagine, un'inserzione già nota, una non leggibile e un impegno illeggibile.
+  // Allo scadere della cadenza: due pagine, un'inserzione già nota, una non leggibile, un impegno
+  // scartato dalla lettura e uno con un importo illeggibile, segnalati insieme.
   const log = vi.spyOn(console, "error").mockImplementation(() => {});
   const later = ebay({
     orders: [],
     commitmentPages: [
-      [commitment({ itemCommitmentId: "2", lineItem: listingItem("999") })],
+      [commitment({ itemCommitmentId: "2", lineItem: listingItem("999") }), { state: null }],
       [
         commitment({ itemCommitmentId: "3", lineItem: listingItem("555") }),
         commitment({
@@ -270,7 +271,7 @@ it("legge gli impegni con la cadenza del negozio, a pagine, e prosegue senza le 
   });
   let logged: unknown[] = [];
   try {
-    expect(await acquireModern(later, hours(9))).toBe("complete");
+    expect(await acquireModern(later, hours(8))).toBe("complete");
     logged = log.mock.calls.map(([line]) => JSON.parse(String(line)));
   } finally {
     log.mockRestore();
@@ -285,7 +286,7 @@ it("legge gli impegni con la cadenza del negozio, a pagine, e prosegue senza le 
         filter: expect.objectContaining({
           dateRange: {
             dateType: "UPDATED",
-            dateTimeRange: { startDateTime: "2026-09-02T01:45:00.000Z", endDateTime: hours(9) },
+            dateTimeRange: { startDateTime: "2026-09-02T01:45:00.000Z", endDateTime: hours(8) },
           },
         }),
       }),
@@ -311,20 +312,38 @@ it("legge gli impegni con la cadenza del negozio, a pagine, e prosegue senza le 
 });
 
 it("con il budget esaurito la passata degli impegni riparte dal limite precedente", async () => {
-  const provider = () =>
-    ebay({ orders: [], commitments: [commitment({ lineItem: listingItem("888") })] });
+  const start = "2026-09-02T00:00:00.000Z";
+  // Prima lettura completa: storico concluso e nessun dettaglio in attesa, così l'esito dipende
+  // soltanto dagli impegni.
+  expect(await acquireModern(ebay({ orders: [] }), start)).toBe("complete");
+  const provider = (overrides: Parameters<typeof ebay>[0] = {}) =>
+    ebay({ orders: [], commitments: [commitment({ lineItem: listingItem("888") })], ...overrides });
+  const run = async (fetcher: typeof fetch, budget: { calls: number; pages: number }) => {
+    await env.DB.prepare("UPDATE sync_state SET requested_at = ?").bind(start).run();
+    return acquireModern(fetcher, "2026-09-02T01:00:00.000Z", budget);
+  };
   // Nessuna pagina rimasta dopo i recenti: nessun impegno letto.
   const noPages = provider();
-  expect(await acquireModern(noPages, undefined, { calls: 100, pages: 1 })).toBe("budget");
+  expect(await run(noPages, { calls: 100, pages: 1 })).toBe("budget");
   expect(operations(noPages)).toEqual([]);
   // Pagina letta, ma nessuna chiamata per l'inserzione: nessun acquisto registrato.
   const noCalls = provider();
-  expect(await acquireModern(noCalls, undefined, { calls: 2, pages: 10 })).toBe("budget");
+  expect(await run(noCalls, { calls: 2, pages: 10 })).toBe("budget");
   expect(operations(noCalls)).toEqual(["SellerItemCommitments"]);
+  // Un limite di eBay sulla lettura dell'inserzione ferma l'acquisizione.
+  const limited = provider({
+    fail: (_, init) =>
+      String(init?.body).includes('"operationName":"SellerListing"')
+        ? new Response(null, { status: 429 })
+        : undefined,
+  });
+  await expect(run(limited, { calls: 100, pages: 10 })).rejects.toMatchObject({
+    failure: "rate_limited",
+  });
   expect(await env.DB.prepare("SELECT COUNT(*) AS total FROM orders").first("total")).toBe(0);
   expect(
     await env.DB.prepare("SELECT trading_cursor FROM sync_state").first("trading_cursor"),
-  ).toBeNull();
+  ).toBe(start);
 });
 
 it("l'evento di un ordine confermato legge l'acquirente soltanto se manca", async () => {
@@ -422,6 +441,11 @@ it("le immagini dalla Listing API non aspettano la quota GetItem", async () => {
      VALUES ('https://api.ebay.com', 'GetItem', 5000, 4900, '2026-09-03T00:00:00.000Z', ?)`,
   )
     .bind("2026-09-02T00:00:00.000Z")
+    .run();
+  await env.DB.prepare(
+    "INSERT INTO ebay_rate_limits (api_origin, until) VALUES ('https://api.ebay.com#GetItem', ?)",
+  )
+    .bind("2026-09-03T00:00:00.000Z")
     .run();
   // Ordine non corrente: con Trading l'immagine aspetterebbe l'azzeramento della quota.
   const provider = ebay({
