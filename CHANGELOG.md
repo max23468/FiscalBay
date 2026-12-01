@@ -2,7 +2,27 @@
 
 Modifiche rilevanti di FiscalBay 2.x. Le versioni `rc` sono release candidate interne del test; la Production riceve soltanto versioni pubblicate con il proprio rilascio, con il giorno scritto dalla promozione. Le parti «Novità» e «What's new» di una versione sono la pagina Novità dell'app.
 
-## [2.1.1]
+## [2.1.1] - 2026-12-01
+
+### Novità
+
+#### Miglioramenti
+
+- **Dettaglio dell’ordine.** Negozio e marketplace stanno sulla stessa riga, così le due colonne dei dati dell’ordine restano bilanciate.
+
+#### Correzioni
+
+- **Reputazione del venditore.** Il pannello del negozio mostra di nuovo percentuale positiva e valutazioni degli ultimi 12 mesi, che dopo l’aggiornamento della 2.1.0 potevano restare vuote.
+
+### What's new
+
+#### Improvements
+
+- **Order details.** Store and marketplace sit on the same row, so the two columns of order data stay balanced.
+
+#### Fixes
+
+- **Seller reputation.** The store panel shows the positive percentage and the ratings of the last 12 months again, which could stay empty after the 2.1.0 update.
 
 ## [2.1.0] - 2026-12-01
 
