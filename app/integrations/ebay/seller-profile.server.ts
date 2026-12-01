@@ -96,8 +96,14 @@ const metricsSchema = z.looseObject({
           .array(
             z.looseObject({
               userRoleType: z.string().nullish(),
+              period: z
+                .looseObject({ unit: z.string().nullish(), value: z.number().nullish() })
+                .nullish(),
               feedbackMetrics: z
                 .array(z.looseObject({ metricName: z.string(), metricValue: z.number() }))
+                .nullish(),
+              feedbackRatingValueDistribution: z
+                .array(z.looseObject({ value: z.string(), count: z.number() }))
                 .nullish(),
             }),
           )
@@ -115,13 +121,16 @@ const feedbackLookbackDays = 365;
 /**
  * Percentuale positiva (neutri esclusi) e numero di valutazioni ricevute come venditore negli
  * ultimi dodici mesi. Bastano lo username e il token dell'applicazione: vale anche per i negozi
- * senza il nuovo consenso.
+ * senza il nuovo consenso. eBay può restituire più finestre (7, 30, 180 e 365 giorni): vale quella
+ * dei dodici mesi. Senza metriche aggregate i valori si ricavano dalla distribuzione di positivi,
+ * neutri e negativi. Null se la risposta non porta né l'una né l'altra: i valori precedenti
+ * restano.
  */
 export async function readFeedbackSummary(
   configuration: EbayConfiguration,
   fetcher: typeof fetch,
   username: string,
-): Promise<FeedbackSummary> {
+): Promise<FeedbackSummary | null> {
   const token = await applicationToken(
     configuration,
     fetcher,
@@ -137,18 +146,36 @@ export async function readFeedbackSummary(
   const data = await upstreamJson(fetcher, url.href, metricsSchema, {
     headers: { authorization: `Bearer ${token}` },
   });
-  const seller = (data.feedbackRatingSummary ?? [])
+  const sellers = (data.feedbackRatingSummary ?? [])
     .flatMap((summary) => summary.ratingSummaryByRatingType ?? [])
-    .find((summary) => summary.userRoleType === "SELLER");
+    .filter((summary) => summary.userRoleType === "SELLER");
+  const seller =
+    sellers.find(
+      ({ period }) => period?.value === feedbackLookbackDays && (period.unit ?? "DAY") === "DAY",
+    ) ?? (sellers.length === 1 && !sellers[0]!.period ? sellers[0] : undefined);
   const metric = (name: string) =>
     seller?.feedbackMetrics?.find((item) => item.metricName === name)?.metricValue;
-  const percent = metric("POSITIVE_PERCENT_EXCLUDING_NEUTRAL_FEEDBACK");
-  const count = metric("COUNT");
-  return {
+  const counts = new Map(
+    (seller?.feedbackRatingValueDistribution ?? []).map(({ value, count }) => [value, count]),
+  );
+  const [positive, neutral, negative] = ["POSITIVE", "NEUTRAL", "NEGATIVE"].map((value) =>
+    counts.get(value),
+  );
+  const judged = positive !== undefined && negative !== undefined ? positive + negative : 0;
+  const percent =
+    metric("POSITIVE_PERCENT_EXCLUDING_NEUTRAL_FEEDBACK")
+    ?? (judged > 0 ? Math.round((positive! / judged) * 1000) / 10 : undefined);
+  const count =
+    metric("COUNT")
+    ?? (positive !== undefined && neutral !== undefined && negative !== undefined
+      ? positive + neutral + negative
+      : undefined);
+  const summary = {
     positivePercent:
       percent !== undefined && Number.isFinite(percent) && percent >= 0 && percent <= 100
         ? percent
         : null,
     ratings: count !== undefined && Number.isSafeInteger(count) && count >= 0 ? count : null,
   };
+  return summary.positivePercent === null && summary.ratings === null ? null : summary;
 }

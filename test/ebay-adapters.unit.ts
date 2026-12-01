@@ -9,6 +9,7 @@ import {
   readFulfillmentOrder,
   readFulfillmentOrders,
 } from "../app/integrations/ebay/fulfillment.server";
+import { readFeedbackSummary } from "../app/integrations/ebay/seller-profile.server";
 import { escapeMarkup } from "../app/markup";
 import {
   displayTaxValue,
@@ -206,6 +207,82 @@ describe("testo dentro HTML e XML", () => {
     expect(escapeMarkup(text, /[&<>]/gu)).toBe(`a&amp;b&lt;c&gt;"d'e`);
     // Richiesta XML: anche l'apostrofo.
     expect(escapeMarkup(text, /[&<>"']/gu)).toBe("a&amp;b&lt;c&gt;&quot;d&apos;e");
+  });
+});
+
+describe("sintesi del feedback del venditore", () => {
+  const read = (body: unknown) =>
+    readFeedbackSummary(
+      configuration,
+      vi.fn<typeof fetch>(async (input) =>
+        String(input).includes("/oauth2/token")
+          ? Response.json({ access_token: "token-applicazione" })
+          : Response.json(body),
+      ),
+      "venditore",
+    );
+  const seller = (days: number | null, rest: Record<string, unknown>) => ({
+    userRoleType: "SELLER",
+    ...(days === null ? {} : { period: { unit: "DAY", value: days } }),
+    ...rest,
+  });
+  const summary = (...items: unknown[]) => ({
+    feedbackRatingSummary: [{ ratingType: "OVERALL_EXPERIENCE", ratingSummaryByRatingType: items }],
+  });
+  const metrics = (percent: number, count: number) => ({
+    feedbackMetrics: [
+      { metricName: "POSITIVE_PERCENT_EXCLUDING_NEUTRAL_FEEDBACK", metricValue: percent },
+      { metricName: "COUNT", metricValue: count },
+    ],
+  });
+  const distribution = (positive: number, neutral: number, negative: number) => ({
+    feedbackRatingValueDistribution: [
+      { value: "POSITIVE", count: positive },
+      { value: "NEUTRAL", count: neutral },
+      { value: "NEGATIVE", count: negative },
+    ],
+  });
+
+  it("fra più finestre sceglie i dodici mesi, anche se la prima non ha metriche", async () => {
+    expect(
+      await read(
+        summary(
+          seller(7, distribution(0, 0, 0)),
+          seller(30, metrics(100, 4)),
+          { userRoleType: "BUYER", period: { unit: "DAY", value: 365 }, ...metrics(50, 2) },
+          seller(365, metrics(99.5, 210)),
+        ),
+      ),
+    ).toEqual({ positivePercent: 99.5, ratings: 210 });
+  });
+
+  it("senza metriche ricava percentuale e valutazioni dalla distribuzione", async () => {
+    expect(await read(summary(seller(365, distribution(197, 2, 1))))).toEqual({
+      positivePercent: 99.5,
+      ratings: 200,
+    });
+    // Soltanto neutri: nessuna percentuale, le valutazioni restano.
+    expect(await read(summary(seller(365, distribution(0, 3, 0))))).toEqual({
+      positivePercent: null,
+      ratings: 3,
+    });
+    // Un'unica finestra senza periodo dichiarato vale come quella richiesta.
+    expect(await read(summary(seller(null, metrics(98, 50))))).toEqual({
+      positivePercent: 98,
+      ratings: 50,
+    });
+  });
+
+  it("una risposta senza dati del venditore non sostituisce i valori precedenti", async () => {
+    for (const body of [
+      {},
+      summary(),
+      summary(seller(7, metrics(100, 3)), seller(30, metrics(100, 9))),
+      summary(seller(365, {})),
+      summary(seller(null, metrics(98, 5)), seller(null, metrics(97, 6))),
+      summary(seller(365, metrics(101, -1))),
+    ])
+      expect(await read(body)).toBeNull();
   });
 });
 
