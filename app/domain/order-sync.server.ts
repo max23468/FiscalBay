@@ -107,11 +107,15 @@ export async function dispatchStoreSyncs(env: Env, now = new Date()): Promise<st
               (EXISTS (SELECT 1 FROM sync_runs sr WHERE sr.store_id = c.store_id
                           AND sr.started_at = ss.polled_at AND sr.ok = 1)
                AND (ss.history_done_at IS NULL OR ss.recent_end IS NOT NULL
-                    OR ss.trading_end IS NOT NULL OR EXISTS (
+                    OR ss.trading_end IS NOT NULL OR ss.commitment_until IS NOT NULL OR EXISTS (
                  SELECT 1 FROM order_source_refs r
                   WHERE r.store_id = c.store_id AND r.source = 'fulfillment'
                     AND r.detail_for IS NOT r.last_modified_time
-                    AND (r.detail_retry_at IS NULL OR r.detail_retry_at <= ?1)))) AS backlog,
+                    AND (r.detail_retry_at IS NULL OR r.detail_retry_at <= ?1))
+                    OR EXISTS (SELECT 1 FROM orders o JOIN order_items i ON i.order_id = o.id
+                      WHERE o.store_id = c.store_id AND o.is_provisional = 1
+                        AND o.merged_into IS NULL AND o.retention_until > ?1
+                        AND i.pending_listing_id IS NOT NULL))) AS backlog,
               ${activeEntitlementSql("s.workspace_id", "?1")} AS premium,
               ${dormantWorkspaceSql("s.workspace_id", "?1")} AS dormant
          FROM ebay_store_credentials c
@@ -265,7 +269,7 @@ export async function requestStoreSync(
     if (store.started && !store.history_done_at) return "importing";
     await env.DB.prepare(
       `UPDATE sync_state SET history_from = ${historyStartSql(storeWorkspaceSql("?1"), "?3")},
-              history_until = ?3, history_through = NULL, history_done_at = NULL,
+              history_until = ?3, history_through = NULL, history_done_at = NULL, history_slice = NULL,
               updated_at = ?3
         WHERE store_id = ?1 AND history_done_at IS NOT NULL AND ${writableStore}`,
     )
@@ -438,7 +442,7 @@ export async function requestOrderRead(
     ).bind(order.id, order.storeId),
     env.DB.prepare(
       `UPDATE sync_state SET trading_cursor = NULL, trading_end = NULL, trading_page = NULL,
-              trading_total = NULL
+              trading_total = NULL, commitment_next = NULL, commitment_until = NULL
         WHERE store_id = ?2 AND history_from IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM order_source_refs
                            WHERE order_id = ?1 AND source = 'fulfillment')`,

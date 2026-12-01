@@ -119,7 +119,7 @@ const changelogFile = (file) => file === "CHANGELOG.md" || changeFile.test(file)
 // Strumenti che entrano nella build o decidono dove girano le prove: un aggiornamento cambia
 // l'artefatto o l'ambiente del collaudo.
 const buildTool =
-  /^(?:vite|vite-.+|@vitejs\/.+|@cloudflare\/(?:vite-plugin|workers-types)|@react-router\/.+|react-router|tailwindcss|@tailwindcss\/.+|typescript|lightningcss|@playwright\/test)$/u;
+  /^(?:cf|vite|vite-.+|@vitejs\/.+|@cloudflare\/(?:vite-plugin|workers-types)|@react-router\/.+|react-router|tailwindcss|@tailwindcss\/.+|typescript|lightningcss|@playwright\/test)$/u;
 
 // Le istruzioni degli agenti governano l'esecuzione. I documenti di prodotto e operativi
 // sono verificati da verify-docs, senza eseguire strumenti che non li consumano.

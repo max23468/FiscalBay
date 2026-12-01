@@ -64,7 +64,7 @@ const it = {
       {
         shot: "esportazione",
         title: "Un file pronto per la fatturazione",
-        body: "Ordini, acquirenti, Codice Fiscale e Partita IVA in CSV o XLSX, da importare nel gestionale o nel software di fatturazione.",
+        body: "Esporti ordini, acquirenti, Codice Fiscale e Partita IVA in CSV, con Pro anche in XLSX.",
         premium: false,
       },
       {
@@ -259,7 +259,6 @@ const it = {
     metaTitle: "Sicurezza dei dati degli ordini eBay",
     description:
       "Come FiscalBay protegge l’accesso al tuo negozio eBay e i dati dei tuoi ordini: sola lettura, token cifrati e dati nell’Unione Europea.",
-    lead: "FiscalBay legge i tuoi ordini e non li modifica. Ecco come proteggiamo l’accesso e i dati.",
     summaryTitle: "In breve",
     summary: [
       {
@@ -283,7 +282,7 @@ const it = {
     details: [
       {
         title: "Collegamento a eBay",
-        body: "Colleghi il negozio dalla pagina di autorizzazione di eBay, senza dare la tua password a FiscalBay. FiscalBay legge ordini e identità del negozio e riceve da eBay l’avviso dei nuovi ordini: non modifica ordini, annunci o messaggi. I token di accesso sono conservati cifrati e puoi revocarli scollegando il negozio o dal tuo account eBay.",
+        body: "Autorizzi il collegamento su eBay senza condividere la password con FiscalBay. I token di accesso sono cifrati. Puoi revocare l’autorizzazione scollegando il negozio o dal tuo account eBay.",
       },
       {
         title: "Chi vede i tuoi dati",
@@ -298,10 +297,8 @@ const it = {
         body: "Accedi con passkey, Google, eBay oppure email e password. Per collegare un negozio serve l’indirizzo email confermato. In Impostazioni › Account vedi le sessioni attive e chiudi quelle che non riconosci.",
       },
     ],
-    notTitle: "Cosa non facciamo",
+    notTitle: "Uso dei dati",
     not: [
-      "Non modifichiamo nulla sul tuo account eBay.",
-      "Non ti chiediamo la password di eBay.",
       "Non vendiamo i dati e non li usiamo per pubblicità.",
       "Non usiamo i dati di eBay o degli acquirenti per addestrare intelligenze artificiali.",
     ],
@@ -351,7 +348,7 @@ const it = {
       },
       {
         q: "Posso esportare gli ordini eBay in Excel con il Codice Fiscale?",
-        a: "Sì. Con il piano Free esporti in CSV, che Excel apre direttamente; con Pro anche in XLSX, con le colonne che scegli.",
+        a: "Con Free esporti in CSV. In Excel usa Dati › Da testo/CSV e imposta come Testo le colonne con codici come Partita IVA, SKU e CAP per mantenere gli zeri iniziali. Con Pro puoi esportare anche in XLSX e scegliere le colonne.",
         guide: { label: "Guida all’esportazione", path: exportGuidePath },
       },
       {
@@ -469,7 +466,7 @@ const en: SitePagesCopy = {
       {
         shot: "esportazione",
         title: "A file ready for invoicing",
-        body: "Orders, buyers, tax codes and VAT numbers as CSV or XLSX, to import into your management or invoicing software.",
+        body: "Export orders, buyers, tax codes and VAT numbers as CSV. Pro also supports XLSX.",
         premium: false,
       },
       {
@@ -653,7 +650,6 @@ const en: SitePagesCopy = {
     metaTitle: "Security of your eBay order data",
     description:
       "How FiscalBay protects access to your eBay store and your order data: read-only access, encrypted tokens and data in the European Union.",
-    lead: "FiscalBay reads your orders and never changes them. Here is how we protect access and data.",
     summaryTitle: "In short",
     summary: [
       {
@@ -677,7 +673,7 @@ const en: SitePagesCopy = {
     details: [
       {
         title: "Connecting to eBay",
-        body: "You connect your store from eBay’s authorisation page, without giving your password to FiscalBay. FiscalBay reads orders and your store’s identity and receives eBay’s notice of new orders: it does not change orders, listings or messages. Access tokens are stored encrypted, and you can revoke them by disconnecting the store or from your eBay account.",
+        body: "You authorise the connection on eBay without sharing your password with FiscalBay. Access tokens are encrypted. You can revoke access by disconnecting the store or from your eBay account.",
       },
       {
         title: "Who sees your data",
@@ -692,10 +688,8 @@ const en: SitePagesCopy = {
         body: "Sign in with a passkey, Google, eBay or email and password. Connecting a store requires a confirmed email address. In Settings › Account you see your active sessions and close the ones you do not recognise.",
       },
     ],
-    notTitle: "What we don’t do",
+    notTitle: "Data use",
     not: [
-      "We don’t change anything on your eBay account.",
-      "We don’t ask for your eBay password.",
       "We don’t sell data or use it for advertising.",
       "We don’t use eBay or buyer data to train artificial intelligence.",
     ],
@@ -738,7 +732,7 @@ const en: SitePagesCopy = {
       },
       {
         q: "Can I export eBay orders to Excel with the tax code?",
-        a: "Yes. On the Free plan you export to CSV, which Excel opens directly; with Pro also to XLSX, with the columns you choose.",
+        a: "Free exports to CSV. In Excel, use Data › From Text/CSV and set columns such as VAT number, SKU and postcode to Text to keep leading zeros. On Pro you can also export to XLSX and choose your columns.",
         guide: { label: "Export guide", path: exportGuidePath },
       },
       {

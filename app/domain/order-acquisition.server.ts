@@ -16,7 +16,6 @@ import {
   commitmentObservation,
   readItemCommitments,
   readListing,
-  type CommitmentPage,
   type ListingSummary,
 } from "../integrations/ebay/order-api.server";
 import { openToken, rejectCredentials } from "../integrations/ebay/seller-credentials.server";
@@ -137,10 +136,14 @@ type Pass = {
   filter: (from: string, to: string) => string;
   /** Data dell'ordine su cui filtra la passata. */
   key: (order: FulfillmentPage["orders"][number]) => unknown;
+  slice: ReadSlice | null;
+  saveSlice: (slice: ReadSlice) => Promise<void>;
   /** Tratto applicato: il nuovo estremo dell'intervallo da leggere. */
   progress: (reached: string) => Promise<void>;
   finish: () => Promise<void>;
 };
+
+type ReadSlice = { start: number; end: number; next: string | null };
 
 const instant = (milliseconds: number) => new Date(milliseconds).toISOString();
 
@@ -156,15 +159,20 @@ async function runPass(ctx: Context, pass: Pass): Promise<boolean> {
   let capacity = pageSize;
   const fit = (span: number, orders: number) =>
     Math.max(minimumSliceMilliseconds, Math.floor((span * capacity * 0.8) / Math.max(orders, 1)));
-  while (spend(ctx.budget, 1, 1)) {
-    const [start, end] = pass.forward
-      ? [from, Math.min(to, from + width)]
-      : [Math.max(from, to - width), to];
+  let slice = pass.slice;
+  while (await spendPage(ctx)) {
+    const [start, end] = slice
+      ? [slice.start, slice.end]
+      : pass.forward
+        ? [from, Math.min(to, from + width)]
+        : [Math.max(from, to - width), to];
     const span = end - start;
-    let page = await readFulfillmentOrders(ctx.access, {
-      limit: pageSize,
-      filter: pass.filter(instant(start), instant(end)),
-    });
+    const page = await readFulfillmentOrders(
+      ctx.access,
+      slice?.next
+        ? { next: slice.next }
+        : { limit: pageSize, filter: pass.filter(instant(start), instant(end)) },
+    );
     if (page.next && span > minimumSliceMilliseconds) {
       // Tratto troppo denso: si rilegge più stretto, senza applicarne una parte. Gli ordini della
       // pagina sono un campione del tratto: il confine cade dove il campione ne lascia una pagina
@@ -181,16 +189,17 @@ async function runPass(ctx: Context, pass: Pass): Promise<boolean> {
         minimumSliceMilliseconds,
         Math.min(Math.floor(span / 2), bound ?? fit(span, page.total)),
       );
-      if (await callsOff(ctx)) return false;
+      slice = pass.forward
+        ? { start, end: start + width, next: null }
+        : { start: end - width, end, next: null };
+      await pass.saveSlice(slice);
       continue;
     }
     await recordFulfillmentOrders(ctx, page.orders);
-    const read = page.total;
-    // Stryker disable next-line BlockStatement: senza il corpo il ciclo non termina e Stryker lo conta come Timeout; la prova con sessanta ordini nello stesso istante conta le pagine lette e il budget.
-    while (page.next) {
-      if (!spend(ctx.budget, 1, 1)) return false;
-      page = await readFulfillmentOrders(ctx.access, { next: page.next });
-      await recordFulfillmentOrders(ctx, page.orders);
+    if (page.next) {
+      slice = { start, end, next: page.next };
+      await pass.saveSlice(slice);
+      continue;
     }
     if (pass.forward ? end >= to : start <= from) {
       await pass.finish();
@@ -199,8 +208,8 @@ async function runPass(ctx: Context, pass: Pass): Promise<boolean> {
     if (pass.forward) from = end;
     else to = start;
     await pass.progress(instant(pass.forward ? from : to));
-    width = Math.min(span * 4, fit(span, read));
-    if (await callsOff(ctx)) return false;
+    slice = null;
+    width = Math.min(span * 4, fit(span, page.total));
   }
   return false;
 }
@@ -213,17 +222,25 @@ async function callsOff(ctx: Context) {
   return !(await serviceSetting(ctx.db, "ebay_calls"));
 }
 
+async function spendPage(ctx: Context) {
+  return spend(ctx.budget, 1, 1) && !(await callsOff(ctx));
+}
+
 type SyncRow = {
   cursor: string;
   recent_end: string | null;
+  recent_slice: string | null;
   history_from: string;
   history_until: string;
   history_through: string | null;
   history_done_at: string | null;
+  history_slice: string | null;
   trading_cursor: string | null;
   trading_end: string | null;
   trading_page: number | null;
   trading_total: number | null;
+  commitment_next: string | null;
+  commitment_until: string | null;
   requested_at: string | null;
 };
 
@@ -345,73 +362,106 @@ export async function knownListings(
   );
 }
 
-/**
- * Legge gli impegni d'acquisto modificati dopo il limite, con la cadenza della passata Trading che
- * sostituiscono: gli acquisti prima del checkout dei negozi con il nuovo consenso. Le inserzioni
- * non ancora note si leggono una volta per titolo e immagine. Una passata interrotta dal budget
- * riparte dal limite precedente: rileggere gli stessi impegni non cambia gli ordini.
- */
+/** Registra una pagina prima di avanzare il cursore. Titoli e immagini usano il budget residuo. */
 async function runCommitmentPass(ctx: Context, state: SyncRow): Promise<boolean> {
-  if (state.trading_cursor && state.requested_at === null) {
+  if (!state.commitment_until && state.trading_cursor && state.requested_at === null) {
     const age = Date.parse(ctx.at) - Date.parse(state.trading_cursor);
     if (age < (await tradingInterval(ctx))) return true;
   }
   const from = state.trading_cursor
     ? instant(Date.parse(state.trading_cursor) - overlapMilliseconds)
     : state.history_from;
-  let page: CommitmentPage | null = null;
-  const commitments: CommitmentPage["commitments"] = [];
-  let skipped = 0;
-  do {
-    if (!spend(ctx.budget, 1, 1)) return false;
-    page = await readItemCommitments(
-      ctx.access,
-      page?.next ? { next: page.next } : { from, until: ctx.at },
-    );
-    commitments.push(...page.commitments);
-    skipped += page.skipped;
-  } while (page.next);
-  const listings = [...new Set(commitments.map((item) => item.lineItem.item.itemId))];
-  // Un'inserzione non leggibile resta senza titolo né immagine.
-  const known: Map<string, ListingSummary | null> = await knownListings(ctx, listings);
-  // Le inserzioni mancanti si leggono insieme, con il budget riservato prima: senza budget la
-  // passata riparte dal limite precedente.
-  const missing = listings.filter((id) => !known.has(id));
-  if (!spend(ctx.budget, missing.length)) return false;
-  const summaries = await Promise.all(
-    missing.map((listing) =>
-      readListing(ctx.access, listing).catch((error: unknown) => {
+  const until = state.commitment_until ?? ctx.at;
+  let next = state.commitment_next;
+  while (await spendPage(ctx)) {
+    const page = await readItemCommitments(ctx.access, next ? { next } : { from, until });
+    const listings = [...new Set(page.commitments.map((item) => item.lineItem.item.itemId))];
+    const known = await knownListings(ctx, listings);
+    let skipped = page.skipped;
+    await inSequence(page.commitments, async (commitment) => {
+      const listingId = commitment.lineItem.item.itemId;
+      const listing = known.get(listingId);
+      let observation: OrderObservation;
+      try {
+        observation = commitmentObservation(commitment, listing?.title ?? "");
+      } catch {
+        skipped += 1;
+        return;
+      }
+      const result = await record(ctx, {
+        ...observation,
+        items: observation.items.map((item) => ({
+          ...item,
+          imageUrl: listing?.imageUrl ?? undefined,
+        })),
+      });
+      if (!listing && "orderId" in result) {
+        await ctx.db
+          .prepare(
+            `UPDATE order_items SET pending_listing_id = ?3
+            WHERE order_id = ?4 AND stable_key = ?5 AND title = '' AND ${writableStore}`,
+          )
+          .bind(ctx.storeId, ctx.grantedAt, listingId, result.orderId, observation.externalOrderId)
+          .run();
+      }
+    });
+    if (skipped > 0)
+      logFailure({ error: new UpstreamError("invalid_response"), operation: "order_acquisition" });
+    next = page.next;
+    if (!next) {
+      await saveState(
+        ctx,
+        `trading_cursor = ?4, trading_end = NULL, trading_page = NULL, trading_total = NULL,
+         commitment_next = NULL, commitment_until = NULL`,
+        until,
+      );
+      return true;
+    }
+    await saveState(ctx, "commitment_next = ?4, commitment_until = ?5", next, until);
+  }
+  return false;
+}
+
+/** Completa le righe provvisorie ancora presenti, senza modificare quelle già riconciliate. */
+async function completeCommitmentListings(ctx: Context) {
+  const pending = `FROM order_items i JOIN orders o ON o.id = i.order_id
+       WHERE o.store_id = ?1 AND o.is_provisional = 1 AND o.merged_into IS NULL
+         AND i.pending_listing_id IS NOT NULL AND o.retention_until > ?3`;
+  const { results } = await ctx.db
+    .prepare(
+      `SELECT DISTINCT i.pending_listing_id AS listing ${pending}
+      ORDER BY listing LIMIT ?2`,
+    )
+    .bind(ctx.storeId, ctx.budget.calls + 1, ctx.at)
+    .all<{ listing: string }>();
+  const known = await knownListings(
+    ctx,
+    results.map(({ listing }) => listing),
+  );
+  for (const { listing } of results) {
+    if ((await callsOff(ctx)) || !spend(ctx.budget, 1)) return false;
+    const summary =
+      known.get(listing)
+      ?? (await readListing(ctx.access, listing).catch((error: unknown) => {
         if (stopsReads(error)) throw error;
         return null;
-      }),
-    ),
-  );
-  for (const [index, summary] of summaries.entries()) known.set(missing[index]!, summary);
-  await inSequence(commitments, async (commitment) => {
-    const listing = known.get(commitment.lineItem.item.itemId);
-    let observation: OrderObservation;
-    try {
-      observation = commitmentObservation(commitment, listing?.title ?? "");
-    } catch {
-      skipped += 1;
-      return;
-    }
-    // Un impegno ha una sola riga: non può ripeterne l'identità.
-    const imageUrl = listing?.imageUrl;
-    await record(
-      ctx,
-      imageUrl
-        ? { ...observation, items: observation.items.map((item) => ({ ...item, imageUrl })) }
-        : observation,
-    );
-  });
-  if (skipped > 0)
-    logFailure({ error: new UpstreamError("invalid_response"), operation: "order_acquisition" });
-  await saveState(
-    ctx,
-    "trading_cursor = ?4, trading_end = NULL, trading_page = NULL, trading_total = NULL",
-    ctx.at,
-  );
+      }));
+    await ctx.db
+      .prepare(
+        `UPDATE order_items SET title = CASE WHEN title = '' THEN COALESCE(?5, title) ELSE title END,
+              image_url = COALESCE(image_url, ?6), pending_listing_id = NULL
+        WHERE id IN (SELECT i.id ${pending} AND i.pending_listing_id = ?4) AND ${writableStore}`,
+      )
+      .bind(
+        ctx.storeId,
+        ctx.grantedAt,
+        ctx.at,
+        listing,
+        summary?.title ?? null,
+        summary?.imageUrl ?? null,
+      )
+      .run();
+  }
   return true;
 }
 
@@ -439,10 +489,19 @@ function recentPass(ctx: Context, state: SyncRow): Pass {
     forward: true,
     filter: (start, until) => buildLastModifiedFilter(new Date(start), new Date(until)),
     key: (order) => order.lastModifiedDate,
+    slice: state.recent_slice ? (JSON.parse(state.recent_slice) as ReadSlice) : null,
+    saveSlice: (slice) =>
+      saveState(ctx, "recent_slice = ?4, recent_end = ?5", JSON.stringify(slice), end),
     // Il limite non torna indietro se un'esecuzione più lenta conclude una passata precedente.
     progress: (reached) =>
-      saveState(ctx, "cursor = MAX(cursor, ?4), recent_end = ?5", reached, end),
-    finish: () => saveState(ctx, "cursor = MAX(cursor, ?4), recent_end = NULL", end),
+      saveState(
+        ctx,
+        "cursor = MAX(cursor, ?4), recent_end = ?5, recent_slice = NULL",
+        reached,
+        end,
+      ),
+    finish: () =>
+      saveState(ctx, "cursor = MAX(cursor, ?4), recent_end = NULL, recent_slice = NULL", end),
   };
 }
 
@@ -453,8 +512,11 @@ function historyPass(ctx: Context, state: SyncRow): Pass {
     forward: false,
     filter: buildCreationDateFilter,
     key: (order) => order.creationDate,
-    progress: (reached) => saveState(ctx, "history_through = ?4", reached),
-    finish: () => saveState(ctx, "history_done_at = ?3, history_through = NULL"),
+    slice: state.history_slice ? (JSON.parse(state.history_slice) as ReadSlice) : null,
+    saveSlice: (slice) => saveState(ctx, "history_slice = ?4", JSON.stringify(slice)),
+    progress: (reached) => saveState(ctx, "history_through = ?4, history_slice = NULL", reached),
+    finish: () =>
+      saveState(ctx, "history_done_at = ?3, history_through = NULL, history_slice = NULL"),
   };
 }
 
@@ -544,15 +606,16 @@ export async function acquireOrders(input: {
          history_until = COALESCE(sync_state.history_until, excluded.history_until),
          history_through = CASE WHEN ${extend} THEN sync_state.history_from
            WHEN ${stop} THEN NULL ELSE sync_state.history_through END,
+         history_slice = CASE WHEN ${extend} OR ${stop} THEN NULL ELSE sync_state.history_slice END,
          history_done_at = CASE WHEN ${extend} THEN NULL WHEN ${stop} THEN excluded.updated_at
            ELSE sync_state.history_done_at END,
          locked_until = excluded.locked_until,
          polled_at = COALESCE(excluded.polled_at, sync_state.polled_at),
          updated_at = excluded.updated_at
        WHERE sync_state.locked_until IS NULL OR sync_state.locked_until <= ?3
-       RETURNING cursor, recent_end, history_from, history_until,
-                 history_through, history_done_at,
-                 trading_cursor, trading_end, trading_page, trading_total, requested_at`,
+       RETURNING cursor, recent_end, recent_slice, history_from, history_until,
+                 history_through, history_done_at, history_slice, trading_cursor, trading_end,
+                 trading_page, trading_total, commitment_next, commitment_until, requested_at`,
     )
     .bind(storeId, grantedAt, at, lock, poll ? at : null)
     .first<SyncRow>();
@@ -575,6 +638,7 @@ export async function acquireOrders(input: {
   // Esito della lettura dei recenti da registrare; null per un evento o un consenso cambiato.
   let outcome: { ok: boolean; served: boolean } | null = null;
   try {
+    if (await callsOff(ctx)) return "budget";
     if (input.confirmedOrderId) {
       if (!spend(ctx.budget, 1)) return "budget";
       const payload = await readFulfillmentOrder(ctx.access, input.confirmedOrderId);
@@ -603,7 +667,7 @@ export async function acquireOrders(input: {
     const recent = await runPass(ctx, recentPass(ctx, state));
     // Lettura dei recenti conclusa: l'ultima sincronizzazione del negozio.
     if (recent) await saveState(ctx, "last_success_at = ?3");
-    if (recent) await refreshStoreProfile(ctx);
+    if (recent && !(await callsOff(ctx))) await refreshStoreProfile(ctx);
     // Impegni d'acquisto o Trading aggiungono gli acquisti prima del checkout: un loro errore
     // lascia la passata da riprendere senza fermare storico e dettaglio. Le credenziali fermano
     // tutto; la quota Trading esaurita sospende soltanto Trading. Dopo lo spegnimento di Trading
@@ -616,14 +680,16 @@ export async function acquireOrders(input: {
     const trading =
       recent
       && (!purchases
-        || (await purchases(ctx, state).catch((error: unknown) => tradingFailure(ctx, error))));
+        || (!(await callsOff(ctx))
+          && (await purchases(ctx, state).catch((error: unknown) => tradingFailure(ctx, error)))));
     const history =
       recent && (!!state.history_done_at || (await runPass(ctx, historyPass(ctx, state))));
     const details = !(await callsOff(ctx)) && (await readDetails(ctx));
+    const listings = !sourcesOf(ctx).modern || (await completeCommitmentListings(ctx));
     outcome = { ok: true, served: true };
     // Il budget rimasto verifica gli username degli acquirenti, con le chiamate ancora accese.
     if (!(await callsOff(ctx))) await checkBuyerNames(ctx);
-    return trading && history && details ? "complete" : "budget";
+    return trading && history && details && listings ? "complete" : "budget";
   } catch (error) {
     if (error instanceof NotWritable) return "not_writable";
     const limited = error instanceof UpstreamError && error.failure === "rate_limited";

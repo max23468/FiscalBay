@@ -363,7 +363,7 @@ it("con le chiamate eBay spente durante la lettura si ferma prima del tratto suc
   const resumed = ebay({ orders: stopping.orders, pageLimit: 25 });
   expect(await acquire(resumed, "2026-09-02T00:30:00.000Z")).toBe("complete");
   expect(slices(resumed, "creationdate")[0]).toBe(
-    "2026-08-03T00:00:00.000Z..2026-09-02T00:00:00.000Z",
+    "2026-09-01T15:00:00.000Z..2026-09-02T00:00:00.000Z",
   );
   expect(await count("SELECT COUNT(*) AS total FROM orders")).toBe(60);
 
@@ -519,6 +519,17 @@ it("nello stesso secondo segue le pagine di eBay ed entro il budget si ferma sen
   );
   expect(slices(short, "lastmodifieddate")).toEqual(reads.slice(0, budget));
   expect(await syncState()).toMatchObject({ last_success_at: "2026-09-02T00:00:00.000Z" });
+  const resumed = ebay({ orders, pageLimit: 25 });
+  const at = "2026-09-02T01:00:00.000Z";
+  let result = await acquire(resumed, at, { calls: 100, pages: 3 });
+  expect(slices(resumed, "lastmodifieddate")[0]).toMatch(/@50$/u);
+  for (let turn = 0; turn < 10 && result === "budget"; turn++)
+    result = await acquire(resumed, at, { calls: 100, pages: 3 });
+  expect(result).toBe("complete");
+  expect(slices(resumed, "lastmodifieddate").filter((range) => range.endsWith("@50"))).toHaveLength(
+    1,
+  );
+  expect(await count("SELECT COUNT(*) AS total FROM orders")).toBe(60);
 });
 
 it("una data illeggibile nella pagina non ferma la lettura dei tratti", async () => {

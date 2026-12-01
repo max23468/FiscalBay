@@ -629,9 +629,9 @@ export function deploySuperseded(run, jobs) {
 
 /**
  * Run che chiude il ciclo del commit integrato. Se il deploy è stato lasciato a un merge
- * successivo, segue la run della nuova testa di `develop`, che deve contenere il commit e avere
- * deploy test e readback confermati; segue i discendenti fino a una scadenza complessiva di un'ora,
- * senza un limite al numero di merge. Ogni altro esito si ferma.
+ * successivo, segue la run della nuova testa di `develop`, che deve contenere il commit e
+ * confermare il deploy se richiesto dal lotto. Segue i discendenti fino a una scadenza complessiva
+ * di un'ora, senza un limite al numero di merge. Ogni altro esito si ferma.
  */
 export async function settleMergeRun(merge, deployRequired, io) {
   const now = io.now ?? Date.now;
@@ -646,8 +646,7 @@ export async function settleMergeRun(merge, deployRequired, io) {
     console.log("Deploy lasciato a un merge successivo: si segue la run della nuova testa.");
     run = await io.wait(head);
     jobs = await io.jobs(run);
-    // La nuova testa distribuisce anche il commit integrato: il deploy confermato è richiesto.
-    required = true;
+    required = deployRequired || (await io.deploys(`${merge}^`, head));
   }
   if (run.conclusion !== "success")
     throw new Error(`Run ${run.id} non riuscita: riconciliare prima della ripresa.`);
@@ -1667,6 +1666,7 @@ async function settleMergedPullRequest(repository, number, pr) {
       ]),
     jobs: (run) => runJobs(repository, run.id),
     head: () => headOf(repository, "develop"),
+    deploys: (base, head) => localGit(() => needsDeploy(base, head)),
     contains: (ancestor, head) =>
       localGit(() => {
         git("fetch", "origin", "develop");
