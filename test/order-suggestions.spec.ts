@@ -82,6 +82,35 @@ describe("suggerimenti fiscali dai precedenti", () => {
     expect(
       orderObservationSchema.parse({ ...observation(), buyerEiasToken: " token " }).buyerEiasToken,
     ).toBe("token");
+    for (const buyerUserId of ["", "  ", "x".repeat(257), 42]) {
+      expect(() => orderObservationSchema.parse({ ...observation(), buyerUserId })).toThrow();
+    }
+    for (const buyerUserId of [undefined, null, "x", "x".repeat(256)]) {
+      expect(orderObservationSchema.parse({ ...observation(), buyerUserId }).buyerUserId).toBe(
+        buyerUserId,
+      );
+    }
+    expect(
+      orderObservationSchema.parse({ ...observation(), buyerUserId: " id " }).buyerUserId,
+    ).toBe("id");
+  });
+
+  it("accetta importi economici interi, non negativi e sicuri, oppure assenti", () => {
+    const amounts = (shippingMinor: unknown) => ({
+      ...observation(),
+      amounts: {
+        shippingMinor,
+        marketplaceFeeMinor: null,
+        ebayTaxMinor: null,
+        refundedMinor: null,
+        dueSellerMinor: null,
+      },
+    });
+    for (const value of [-1, 1.5, Number.MAX_SAFE_INTEGER + 1, "1"])
+      expect(() => orderObservationSchema.parse(amounts(value))).toThrow();
+    for (const value of [null, 0, Number.MAX_SAFE_INTEGER])
+      expect(orderObservationSchema.parse(amounts(value)).amounts?.shippingMinor).toBe(value);
+    expect(orderObservationSchema.parse(observation()).amounts).toBeUndefined();
   });
 
   it("il payload non aggiunge suggerimenti ai dati già disponibili o ancora da verificare", async () => {

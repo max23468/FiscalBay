@@ -4,6 +4,7 @@ import { UpstreamError, upstreamJson } from "../http.server";
 import {
   applicationToken,
   ebayApiUrl,
+  ebayScope,
   type EbayAccess,
   type EbayConfiguration,
 } from "./environment.server";
@@ -121,9 +122,12 @@ export async function readFeedbackSummary(
   fetcher: typeof fetch,
   username: string,
 ): Promise<FeedbackSummary> {
-  const token = await applicationToken(configuration, fetcher, {}, [
-    "https://api.ebay.com/oauth/api_scope/commerce.feedback.readonly",
-  ]);
+  const token = await applicationToken(
+    configuration,
+    fetcher,
+    {},
+    ebayScope("commerce.feedback.readonly"),
+  );
   const url = ebayApiUrl(configuration, feedbackPath, feedbackPath);
   url.searchParams.set("user_id", username);
   url.searchParams.set(

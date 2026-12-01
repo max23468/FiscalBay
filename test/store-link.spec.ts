@@ -130,6 +130,13 @@ describe("autorizzazione eBay data in registrazione", () => {
       scopes: string;
     }>();
     expect(grantsStoreScopes(saved!.scopes)).toBe(false);
+    // Registra gli scope che quei consensi chiedevano, gli stessi che vale un valore assente.
+    expect(saved!.scopes.split(" ")).toEqual([
+      "https://api.ebay.com/oauth/api_scope",
+      "https://api.ebay.com/oauth/api_scope/commerce.identity.readonly",
+      "https://api.ebay.com/oauth/api_scope/sell.fulfillment.readonly",
+      "https://api.ebay.com/oauth/api_scope/commerce.notification.subscription",
+    ]);
   });
 
   it("attende email confermata e profilo completo", async () => {
