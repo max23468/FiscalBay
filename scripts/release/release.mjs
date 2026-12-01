@@ -706,6 +706,34 @@ function verify(environment) {
 export const retryReadback = (check, attempts = 12, delayMs = 5000) =>
   retry(check, { attempts, delay: () => delayMs });
 
+/** File di `/assets/` che una pagina richiama con `src` o `href`, una volta ciascuno. */
+export const pageAssets = (html) => [
+  ...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"?#]+)"/gu)].map(([, asset]) => asset)),
+];
+
+/**
+ * I file della pagina rispondono con le stesse intestazioni dell'HTML. Una versione appena caricata
+ * o attivata serve l'HTML qualche secondo prima dei suoi file: in quella finestra la pagina arriva
+ * senza script e non si idrata, quindi il readback la attende prima delle prove nel browser.
+ */
+export async function assertAssetsServed(origin, html, headers, fetcher = fetch) {
+  const assets = pageAssets(html);
+  if (!assets.length) throw new Error("Pagina senza file da verificare.");
+  const missing = (
+    await Promise.all(
+      assets.map(async (asset) => {
+        const response = await fetcher(`${origin}${asset}`, {
+          headers,
+          signal: AbortSignal.timeout(20000),
+        });
+        await response.body?.cancel();
+        return response.ok ? null : asset;
+      }),
+    )
+  ).filter(Boolean);
+  if (missing.length) throw new Error(`File della pagina non serviti: ${missing.join(", ")}.`);
+}
+
 export function receiptArtifact(artifacts, prefix, runId, attempt) {
   const start = `${prefix}-${runId}-`;
   return artifacts
@@ -874,15 +902,18 @@ function provider(target) {
     );
   const liveReadback = (version) =>
     retryReadback(async () => {
+      const headers = { "cache-control": "no-cache" };
       for (const pathname of ["/", "/en", "/api/auth/get-session"]) {
         const response = await fetch(`${target.origin}${pathname}`, {
-          headers: { "cache-control": "no-cache" },
+          headers,
           signal: AbortSignal.timeout(20000),
         });
         if (!response.ok || response.headers.get("x-fiscalbay-version") !== version)
           throw new Error(`Readback della versione non riuscito: ${pathname}.`);
-        if (pathname === "/api/auth/get-session" && (await response.json()) !== null)
-          throw new Error("Risposta anonima Auth non valida.");
+        if (pathname === "/api/auth/get-session") {
+          if ((await response.json()) !== null)
+            throw new Error("Risposta anonima Auth non valida.");
+        } else await assertAssetsServed(target.origin, await response.text(), headers);
       }
     });
   const query = async (sql, params = []) => {
@@ -1317,18 +1348,23 @@ async function deployRelease(manifest, target, remote, receipt, reviewed) {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY, report.summary);
 }
 
-/** Conferma che l'override raggiunge la versione caricata: se non vale, Cloudflare lo ignora. */
+/**
+ * Conferma che l'override raggiunge la versione caricata, HTML e file della pagina: se non vale,
+ * Cloudflare lo ignora.
+ */
 function stagedReadback(target, version, worker) {
   return retryReadback(async () => {
+    const headers = {
+      "cache-control": "no-cache",
+      "cloudflare-workers-version-overrides": versionOverride(worker, version),
+    };
     const response = await fetch(`${target.origin}/`, {
-      headers: {
-        "cache-control": "no-cache",
-        "cloudflare-workers-version-overrides": versionOverride(worker, version),
-      },
+      headers,
       signal: AbortSignal.timeout(20000),
     });
     if (!response.ok || response.headers.get("x-fiscalbay-version") !== version)
       throw new Error("La versione caricata non risponde all'override.");
+    await assertAssetsServed(target.origin, await response.text(), headers);
   });
 }
 
