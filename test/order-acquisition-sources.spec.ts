@@ -376,6 +376,134 @@ it("sospende gli impegni dopo la pagina in corso e riprende dal cursore senza ri
   expect(await env.DB.prepare("SELECT COUNT(*) AS total FROM orders").first("total")).toBe(2);
 });
 
+it("registra tutti gli impegni della pagina anche quando resta da completare un'inserzione", async () => {
+  const start = "2026-09-02T00:00:00.000Z";
+  expect(await acquireModern(ebay({ orders: [] }), start)).toBe("complete");
+  await env.DB.prepare("UPDATE sync_state SET requested_at = ?").bind(start).run();
+  const commitments = ["888", "999"].map((id) => commitment({ lineItem: listingItem(id) }));
+  const first = ebay({ orders: [], commitments });
+  expect(await acquireModern(first, "2026-09-02T01:00:00.000Z", { calls: 3, pages: 3 })).toBe(
+    "budget",
+  );
+  expect(operations(first)).toEqual(["SellerItemCommitments", "SellerListing"]);
+  expect(await env.DB.prepare("SELECT COUNT(*) AS total FROM orders").first("total")).toBe(2);
+  expect(
+    await env.DB.prepare("SELECT pending_listing_id FROM order_items WHERE title = ''").first(
+      "pending_listing_id",
+    ),
+  ).toBe("999");
+
+  const limited = ebay({
+    orders: [],
+    fail: (_, init) =>
+      String(init?.body).includes("SellerListing")
+        ? new Response(null, { status: 429 })
+        : undefined,
+  });
+  await expect(acquireModern(limited, "2026-09-02T02:00:00.000Z")).rejects.toMatchObject({
+    failure: "rate_limited",
+  });
+  expect(operations(limited)).toEqual(["SellerListing"]);
+  expect(
+    await env.DB.prepare("SELECT pending_listing_id FROM order_items WHERE title = ''").first(
+      "pending_listing_id",
+    ),
+  ).toBe("999");
+  expect(
+    await env.DB.prepare("SELECT trading_cursor FROM sync_state").first("trading_cursor"),
+  ).toBe("2026-09-02T01:00:00.000Z");
+});
+
+it("riusa un'inserzione salvata dopo la registrazione di un impegno", async () => {
+  const at = "2026-09-02T00:00:00.000Z";
+  expect(await acquireModern(ebay({ orders: [] }), at)).toBe("complete");
+  await env.DB.prepare("UPDATE sync_state SET requested_at = ?").bind(at).run();
+  const first = ebay({
+    orders: [],
+    commitments: [commitment({ itemCommitmentId: "99", lineItem: listingItem("999") })],
+  });
+  expect(await acquireModern(first, "2026-09-02T01:00:00.000Z", { calls: 2, pages: 3 })).toBe(
+    "budget",
+  );
+  const paid = order({
+    lastModifiedDate: "2026-09-02T01:10:00.000Z",
+    lineItems: [{ ...order().lineItems[0]!, legacyItemId: "999", title: "Titolo dalla lettura" }],
+  });
+  const provider = ebay({ orders: [paid] });
+  await acquireModern(provider, "2026-09-02T02:00:00.000Z");
+  expect(
+    await env.DB.prepare(
+      `SELECT i.title, i.pending_listing_id FROM order_items i JOIN orders o ON o.id = i.order_id
+      WHERE o.is_provisional = 1 AND o.merged_into IS NULL`,
+    ).first(),
+  ).toEqual({ title: "Titolo dalla lettura", pending_listing_id: null });
+});
+
+it("salva subito titoli già noti e segnala che resta una pagina di impegni", async () => {
+  const at = "2026-09-02T00:00:00.000Z";
+  const first = ebay({ orders: [], commitments: [commitment({ lineItem: listingItem("999") })] });
+  expect(await acquireModern(first, at)).toBe("complete");
+  await env.DB.prepare("UPDATE sync_state SET requested_at = ?").bind(at).run();
+  const provider = ebay({
+    orders: [],
+    commitmentPages: [
+      [commitment({ itemCommitmentId: "2", lineItem: listingItem("999") })],
+      [commitment({ itemCommitmentId: "3", lineItem: listingItem("999") })],
+    ],
+  });
+  expect(await acquireModern(provider, "2026-09-02T01:00:00.000Z", { calls: 2, pages: 2 })).toBe(
+    "budget",
+  );
+  expect(operations(provider)).toEqual(["SellerItemCommitments"]);
+  expect(
+    await env.DB.prepare(
+      "SELECT title, pending_listing_id FROM order_items WHERE stable_key = '999-2'",
+    ).first(),
+  ).toEqual({ title: "Inserzione 999", pending_listing_id: null });
+});
+
+it("un impegno più vecchio lascia intatto l'acquisto anche senza un titolo noto", async () => {
+  const at = "2026-09-02T00:00:00.000Z";
+  const existing = commitment({ lineItem: listingItem("999") });
+  const first = ebay({
+    orders: [],
+    commitments: [existing],
+    fail: (_, init) =>
+      String(init?.body).includes("SellerListing")
+        ? new Response(null, { status: 503 })
+        : undefined,
+  });
+  expect(await acquireModern(first, at)).toBe("complete");
+  await env.DB.prepare("UPDATE sync_state SET requested_at = ?").bind(at).run();
+  const older = ebay({
+    orders: [],
+    commitments: [{ ...existing, updatedAt: "2026-09-01T07:10:00.000Z" }],
+  });
+  expect(await acquireModern(older, "2026-09-02T01:00:00.000Z")).toBe("complete");
+  expect(operations(older)).toEqual(["SellerItemCommitments"]);
+  expect(
+    await env.DB.prepare("SELECT last_modified_time FROM orders").first("last_modified_time"),
+  ).toBe(existing.updatedAt);
+});
+
+it("una conferma ordine in corso di consegna rispetta la sospensione eBay", async () => {
+  const now = new Date("2026-09-02T00:00:00.000Z");
+  await setSwitch(env.DB, "ebay_calls", false, now);
+  const provider = ebay({ orders: [order()] });
+  expect(
+    await acquireOrders({
+      db: env.DB,
+      storeId: "s-a",
+      grantedAt,
+      access: { ...access(provider), scopes: new Set(ebayStoreScopes) },
+      now,
+      budget: { calls: 12, pages: 3 },
+      confirmedOrderId: "12-34567-89012",
+    }),
+  ).toBe("budget");
+  expect(provider).not.toHaveBeenCalled();
+});
+
 it("l'evento di un ordine confermato legge l'acquirente soltanto se manca", async () => {
   const run = (fetcher: typeof fetch, at: string) => {
     vi.setSystemTime(new Date(at));

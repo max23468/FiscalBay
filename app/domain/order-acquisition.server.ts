@@ -223,12 +223,7 @@ async function callsOff(ctx: Context) {
 }
 
 async function spendPage(ctx: Context) {
-  return (
-    ctx.budget.pages > 0
-    && ctx.budget.calls > 0
-    && !(await callsOff(ctx))
-    && spend(ctx.budget, 1, 1)
-  );
+  return spend(ctx.budget, 1, 1) && !(await callsOff(ctx));
 }
 
 type SyncRow = {
