@@ -15,6 +15,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
@@ -706,6 +707,33 @@ function verify(environment) {
 export const retryReadback = (check, attempts = 12, delayMs = 5000) =>
   retry(check, { attempts, delay: () => delayMs });
 
+/**
+ * Lettura che deve riuscire `confirmations` volte di seguito, a `delayMs` l'una dall'altra, entro
+ * `attempts` tentativi. Dopo il caricamento o l'attivazione Cloudflare propaga la versione nodo per
+ * nodo: una lettura riuscita da un nodo non esclude un 404 sui file della pagina da un altro pochi
+ * secondi dopo. Un errore azzera la serie; alla fine resta l'ultimo errore.
+ */
+export async function stableReadback(
+  check,
+  { confirmations = 4, attempts = 30, delayMs = 5000, wait = sleep } = {},
+) {
+  let streak = 0;
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await check();
+      if (++streak >= confirmations) return;
+    } catch (error) {
+      streak = 0;
+      if (attempt >= attempts) throw error;
+    }
+    if (attempt >= attempts) throw new Error("Readback non stabile entro i tentativi.");
+    await wait(delayMs);
+  }
+}
+
+/** Intervallo delle letture sul dominio; le prove degli script con un dominio simulato lo azzerano. */
+const readbackTiming = () => ({ delayMs: Number(process.env.RELEASE_READBACK_DELAY_MS ?? 5000) });
+
 /** File di `/assets/` che una pagina richiama con `src` o `href`, una volta ciascuno. */
 export const pageAssets = (html) => [
   ...new Set([...html.matchAll(/(?:src|href)="(\/assets\/[^"?#]+)"/gu)].map(([, asset]) => asset)),
@@ -901,7 +929,7 @@ function provider(target) {
       }),
     );
   const liveReadback = (version) =>
-    retryReadback(async () => {
+    stableReadback(async () => {
       const headers = { "cache-control": "no-cache" };
       for (const pathname of ["/", "/en", "/api/auth/get-session"]) {
         const response = await fetch(`${target.origin}${pathname}`, {
@@ -915,7 +943,7 @@ function provider(target) {
             throw new Error("Risposta anonima Auth non valida.");
         } else await assertAssetsServed(target.origin, await response.text(), headers);
       }
-    });
+    }, readbackTiming());
   const query = async (sql, params = []) => {
     if (!database) {
       const { version } = await currentVersion();
@@ -1353,7 +1381,7 @@ async function deployRelease(manifest, target, remote, receipt, reviewed) {
  * Cloudflare lo ignora.
  */
 function stagedReadback(target, version, worker) {
-  return retryReadback(async () => {
+  return stableReadback(async () => {
     const headers = {
       "cache-control": "no-cache",
       "cloudflare-workers-version-overrides": versionOverride(worker, version),
@@ -1365,7 +1393,7 @@ function stagedReadback(target, version, worker) {
     if (!response.ok || response.headers.get("x-fiscalbay-version") !== version)
       throw new Error("La versione caricata non risponde all'override.");
     await assertAssetsServed(target.origin, await response.text(), headers);
-  });
+  }, readbackTiming());
 }
 
 async function main() {
