@@ -597,7 +597,9 @@ test.describe("area reale", () => {
       const up = columns.getByRole("button", {
         name: it ? `Sposta su: ${other}` : `Move up: ${other}`,
       });
-      for (let moves = 0; moves < 29; moves++) await up.click();
+      // Una colonna lontana si porta in testa da tastiera: il focus resta sul suo pulsante.
+      await up.focus();
+      for (let moves = 0; moves < 29; moves++) await page.keyboard.press("Enter");
       await expect(
         section.getByText(it ? `${other} in posizione 1 di 33.` : `${other} in position 1 of 33.`),
       ).toBeAttached();
