@@ -195,13 +195,9 @@ Gli iscritti arrivati dagli annunci a pagamento di Google e di Meta hanno una ca
 <a id="2-1-01"></a>
 #### 2.1-01 · Nuovo consenso dei negozi
 
-**Stato:** In corso · **Prerequisiti:** scope abilitati sul keyset di Production · **Contratto:** [§8](product/ACCOUNTS_AND_STORES.md#s08) · [§30](engineering/SECURITY_AND_PRIVACY.md#s30)
+**Stato:** Completato · **Prerequisiti:** scope abilitati sul keyset di Production · **Contratto:** [§8](product/ACCOUNTS_AND_STORES.md#s08) · [§30](engineering/SECURITY_AND_PRIVACY.md#s30)
 
-Codice, inviti, console e Privacy sono su `develop` e sul test dal 2026-12-01, con la Privacy approvata dall'owner e i Termini invariati per sua scelta. Il 2026-12-01 l'autorizzazione OAuth del keyset di Production ha accettato tutti gli scope del collegamento, mentre uno scope inesistente porta a `invalid_scope`. Resta `commerce.feedback.readonly` per il token dell'applicazione, che si verifica soltanto con il segreto del keyset: dopo `Promuovi`, dalle valutazioni lette dal primo aggiornamento del profilo dei negozi. Senza quello scope la reputazione resta senza percentuale e valutazioni.
-
-Collegamento, reconnect e registrazione con eBay chiedono anche `sell.order.read`, `sell.commitment.read`, `sell.listing.read`, `sell.stores` e `sell.analytics.readonly` ([D349](decisions/DECISION_REGISTER.md)). Ogni negozio registra gli scope concessi; quelli collegati prima ricevono nell'area riservata e negli avvisi l'invito a ricollegarsi, con la CTA del reconnect. FiscalBay non usa metodi di scrittura: `sell.stores` serve soltanto a leggere il logo del negozio. La Privacy descrive i dati letti con gli scope nuovi.
-
-**Criterio di completamento:** collegamento, reconnect e registrazione con tutti gli scope provati con risposte eBay sintetiche; negozi senza il nuovo consenso riconosciuti, invitati e letti come prima; scope verificati sul keyset di Production prima della pubblicazione.
+Collegamento, reconnect e registrazione con eBay chiedono anche `sell.order.read`, `sell.commitment.read`, `sell.listing.read`, `sell.stores` e `sell.analytics.readonly`; ogni negozio registra gli scope concessi e quelli collegati prima ricevono l'invito a ricollegarsi, senza metodi di scrittura ([D349](decisions/DECISION_REGISTER.md)). Il 2026-12-01 il keyset di Production ha accettato tutti gli scope del collegamento e, in Production, `commerce.feedback.readonly` per il token dell'applicazione.
 
 <a id="2-1-02"></a>
 #### 2.1-02 · Ordini senza Trading
