@@ -28,6 +28,7 @@ import {
   retryReadback,
   pageAssets,
   assertAssetsServed,
+  stableReadback,
   assertTestEvidence,
   assertProductionApproval,
   firstAttempt,
@@ -186,6 +187,7 @@ globalThis.fetch=async(input,options={})=>{
               ...process.env,
               PATH: `${path.join(directory, ".git/bin")}${path.delimiter}${process.env.PATH}`,
               PROVIDER_STATE: store,
+              RELEASE_READBACK_DELAY_MS: "0",
               CLOUDFLARE_API_TOKEN: "synthetic",
               CLOUDFLARE_ACCOUNT_ID: "synthetic",
               PRODUCTION_PUBLISH_ENABLED: "true",
@@ -398,6 +400,43 @@ describe("pubblicazione riprendibile", () => {
     await assert.rejects(
       assertAssetsServed("https://test.example", "<p>vuota</p>", headers, served([])),
       /Pagina senza file/u,
+    );
+  });
+
+  it("chiede letture riuscite di seguito: un errore dopo un successo azzera la serie", async () => {
+    const waits = [];
+    const wait = async (delay) => void waits.push(delay);
+    // Riesce, poi un nodo non ha ancora i file, poi tre letture di seguito.
+    const outcomes = [true, false, true, true, true];
+    let calls = 0;
+    await stableReadback(
+      async () => {
+        if (!outcomes[calls++]) throw new Error("File della pagina non serviti: /assets/a.js.");
+      },
+      { confirmations: 3, attempts: 10, delayMs: 7, wait },
+    );
+    assert.equal(calls, 5);
+    assert.deepEqual(waits, [7, 7, 7, 7]);
+    // Senza tre successi di seguito entro i tentativi resta l'ultimo errore.
+    calls = 0;
+    await assert.rejects(
+      stableReadback(
+        async () => {
+          if (calls++ % 2) throw new Error(`Lettura ${calls} non riuscita.`);
+        },
+        { confirmations: 3, attempts: 6, delayMs: 0, wait },
+      ),
+      /Lettura 6 non riuscita/u,
+    );
+    calls = 0;
+    await assert.rejects(
+      stableReadback(
+        async () => {
+          if (calls++ === 1) throw new Error("errore");
+        },
+        { confirmations: 3, attempts: 3, delayMs: 0, wait },
+      ),
+      /Readback non stabile entro i tentativi/u,
     );
   });
 
