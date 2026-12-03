@@ -25,7 +25,7 @@ const it = {
     description:
       "Recupera e gestisci il Codice Fiscale dei tuoi ordini eBay, quando disponibile su eBay, con sincronizzazione automatica, export e notifiche.",
     hero: "FiscalBay: trova e gestisci il Codice Fiscale degli acquirenti eBay.",
-    body: "Colleghi il tuo negozio eBay e FiscalBay riporta il Codice Fiscale dell’acquirente, quando disponibile su eBay, pronto da copiare ed esportare. Anche la Partita IVA, se c’è.",
+    body: "Collega il tuo negozio per copiare o esportare il Codice Fiscale e la Partita IVA che eBay fornisce per ciascun ordine.",
     howItWorks: "Come funziona",
     demo: "Guarda la demo",
     trust: [
@@ -36,11 +36,11 @@ const it = {
     steps: [
       {
         title: "Collega eBay",
-        body: "Accedi a eBay e autorizzi FiscalBay a leggere i tuoi ordini.",
+        body: "Accedi a eBay e autorizza FiscalBay a leggere i tuoi ordini.",
       },
       {
         title: "FiscalBay legge gli ordini",
-        body: "Importa gli ordini recenti, poi legge da solo i nuovi e individua il Codice Fiscale, quando disponibile su eBay.",
+        body: "Importa gli ordini recenti e quelli nuovi con il Codice Fiscale, se eBay lo fornisce.",
       },
       {
         title: "Consulta, copia ed esporta",
@@ -52,7 +52,7 @@ const it = {
       {
         shot: "scheda",
         title: "Il Codice Fiscale nella scheda dell’ordine",
-        body: "Ogni ordine mostra acquirente, indirizzo di fatturazione e Codice Fiscale, quando disponibile su eBay, pronto da copiare con un clic. Se c’è, anche la Partita IVA.",
+        body: "Apri l’ordine per vedere i dati di fatturazione ricevuti da eBay e copiare il Codice Fiscale o la Partita IVA dell’acquirente.",
         premium: false,
       },
       {
@@ -112,13 +112,13 @@ const it = {
     metaTitle: "Codice Fiscale e Partita IVA dagli ordini eBay",
     description:
       "Codice Fiscale e Partita IVA dagli ordini eBay, sincronizzazione automatica, ricerca, export CSV e XLSX, notifiche Telegram e più negozi.",
-    lead: "Il Codice Fiscale dei tuoi ordini eBay a portata di mano, dal collegamento del negozio all’export.",
+    lead: "Cerca un ordine, copia i dati di fatturazione dell’acquirente o esporta più ordini insieme.",
     premium: "Pro",
     showcase: [
       {
         shot: "scheda",
         title: "Codice Fiscale e Partita IVA",
-        body: "FiscalBay mostra il Codice Fiscale indicato dall’acquirente, quando disponibile su eBay, e la Partita IVA se c’è. Lo copi con un clic, senza spazi e in maiuscolo; quando manca, un modello di messaggio ti aiuta a chiederlo.",
+        body: "Puoi copiare il Codice Fiscale fornito da eBay in maiuscolo e senza spazi. Se manca, trovi un messaggio da inviare all’acquirente. La scheda mostra anche la Partita IVA, se disponibile.",
         premium: false,
         guide: {
           label: "FiscalBay, Console venditori eBay e Ready Pro a confronto",
@@ -128,13 +128,13 @@ const it = {
       {
         shot: "ordini",
         title: "Ordini in un solo elenco",
-        body: "Gli ordini dei tuoi negozi insieme, con ricerca per ordine, acquirente, articolo, SKU o Codice Fiscale e filtri per negozio, periodo, pagamento, spedizione e stato del Codice Fiscale.",
+        body: "Cerca per numero d’ordine, acquirente, articolo, SKU o Codice Fiscale. Puoi filtrare per negozio, periodo, pagamento, spedizione e stato del Codice Fiscale.",
         premium: false,
       },
       {
         shot: "esportazione",
         title: "Export CSV e XLSX",
-        body: "Esporti gli ordini in CSV, una riga per ordine o per articolo, pronti per il gestionale o il software di fatturazione. Con Pro anche in XLSX, con le colonne che scegli e le configurazioni salvate.",
+        body: "Scegli una riga per ordine o per articolo e scarica il CSV per il tuo gestionale. Con Pro puoi esportare anche in XLSX, scegliere le colonne e salvare la configurazione.",
         premium: false,
         guide: { label: "Guida all’esportazione", path: exportGuidePath },
       },
@@ -271,11 +271,11 @@ const it = {
       },
       {
         title: "Accesso protetto",
-        body: "Passkey, Google, eBay o password, con le sessioni attive sotto il tuo controllo.",
+        body: "Da Impostazioni › Account puoi vedere dove hai effettuato l’accesso e chiudere una sessione.",
       },
       {
         title: "Pagamenti con Stripe",
-        body: "I dati della carta restano a Stripe: FiscalBay non li vede.",
+        body: "Inserisci i dati della carta direttamente su Stripe.",
       },
     ],
     detailsTitle: "Nel dettaglio",
@@ -392,7 +392,7 @@ const it = {
       {
         topic: { id: "dati", title: "Permessi e dati" },
         q: "Quali permessi chiede FiscalBay su eBay?",
-        a: "Soltanto la lettura degli ordini e dell’identità del negozio. FiscalBay non modifica nulla sul tuo account eBay.",
+        a: "Autorizzi FiscalBay a leggere i tuoi ordini e a identificare il negozio. Il collegamento è in sola lettura.",
       },
       {
         q: "Dove sono conservati i dati?",
@@ -434,7 +434,7 @@ const en: SitePagesCopy = {
     description:
       "Get and manage the tax code (Codice Fiscale) of your eBay orders, when eBay provides it, with automatic sync, export and notifications.",
     hero: "FiscalBay: find and manage your eBay buyers’ tax code (Codice Fiscale).",
-    body: "Connect your eBay store and FiscalBay shows the buyer’s tax code (Codice Fiscale), when eBay provides it, ready to copy and export. The VAT number (Partita IVA) too, when there is one.",
+    body: "Connect your store to copy or export the tax code (Codice Fiscale) and VAT number (Partita IVA) that eBay provides for each order.",
     howItWorks: "How it works",
     demo: "See the demo",
     trust: ["Official eBay APIs", "Secure payments handled by Stripe", "No card to get started"],
@@ -442,7 +442,7 @@ const en: SitePagesCopy = {
       { title: "Connect eBay", body: "Sign in to eBay and allow FiscalBay to read your orders." },
       {
         title: "FiscalBay reads your orders",
-        body: "It imports your recent orders, then reads new ones on its own and finds the tax code, when eBay provides it.",
+        body: "It imports recent and new orders, including the tax code if eBay provides it.",
       },
       {
         title: "Browse, copy and export",
@@ -454,7 +454,7 @@ const en: SitePagesCopy = {
       {
         shot: "scheda",
         title: "The tax code on the order card",
-        body: "Every order shows the buyer, billing address and tax code, when eBay provides it, ready to copy in one click. The VAT number too, when there is one.",
+        body: "Open an order to see the billing details received from eBay and copy the buyer’s tax code or VAT number.",
         premium: false,
       },
       {
@@ -508,13 +508,13 @@ const en: SitePagesCopy = {
     metaTitle: "eBay buyers’ tax code and VAT number",
     description:
       "Tax code (Codice Fiscale) and VAT number from your eBay orders, automatic sync, search, CSV and XLSX export, Telegram alerts and multiple stores.",
-    lead: "The tax code (Codice Fiscale) of your eBay orders at hand, from connecting your store to exporting.",
+    lead: "Find an order, copy the buyer’s billing details or export several orders at once.",
     premium: "Pro",
     showcase: [
       {
         shot: "scheda",
         title: "Tax code and VAT number",
-        body: "FiscalBay shows the tax code (Codice Fiscale) the buyer entered, when eBay provides it, and the VAT number (Partita IVA) when there is one. Copy it in one click, without spaces and in capitals; when it is missing, a message template helps you ask for it.",
+        body: "Copy the tax code (Codice Fiscale) provided by eBay in uppercase without spaces. If it’s missing, use the message template to ask the buyer for it. The order also shows the VAT number (Partita IVA) if available.",
         premium: false,
         guide: {
           label: "FiscalBay, eBay Seller Hub and Ready Pro compared",
@@ -524,13 +524,13 @@ const en: SitePagesCopy = {
       {
         shot: "ordini",
         title: "All orders in one list",
-        body: "Orders from all your stores together, with search by order, buyer, item, SKU or tax code and filters by store, period, payment, shipping and tax code status.",
+        body: "Search by order number, buyer, item, SKU or tax code. Filter by store, date range, payment, shipping or tax code status.",
         premium: false,
       },
       {
         shot: "esportazione",
         title: "CSV and XLSX export",
-        body: "Export your orders as CSV, one row per order or per item, ready for your management or invoicing software. With Pro as XLSX too, with the columns you choose and saved configurations.",
+        body: "Choose one row per order or per item and download the CSV for your invoicing software. With Pro you can also export to XLSX, choose your columns and save your settings.",
         premium: false,
         guide: { label: "Export guide", path: exportGuidePath },
       },
@@ -662,12 +662,9 @@ const en: SitePagesCopy = {
       },
       {
         title: "Protected sign-in",
-        body: "Passkey, Google, eBay or password, with active sessions under your control.",
+        body: "Open Settings › Account to see where you’re signed in and sign out a device.",
       },
-      {
-        title: "Payments with Stripe",
-        body: "Card details stay with Stripe: FiscalBay never sees them.",
-      },
+      { title: "Payments with Stripe", body: "You enter your card details directly on Stripe." },
     ],
     detailsTitle: "In detail",
     details: [
@@ -776,7 +773,7 @@ const en: SitePagesCopy = {
       {
         topic: { id: "dati", title: "Permissions and data" },
         q: "Which permissions does FiscalBay ask for on eBay?",
-        a: "Only reading your orders and your store’s identity. FiscalBay never changes anything on your eBay account.",
+        a: "You give FiscalBay read-only access to your orders and store identity.",
       },
       {
         q: "Where is the data stored?",

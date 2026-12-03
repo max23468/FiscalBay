@@ -1,88 +1,22 @@
 name: Dependabot Auto Merge
 
 on:
-  pull_request_target:
-    branches:
-      - develop
-    types:
-      - opened
-      - synchronize
-      - reopened
-      - ready_for_review
   workflow_run:
     workflows:
       - CI
     types:
       - completed
 
-# Ogni job dichiara i propri permessi: quello su `pull_request_target` gestisce soltanto etichette.
 permissions: {}
 
 concurrency:
-  group: dependabot-auto-merge-${{ github.event_name == 'pull_request_target' && github.event.pull_request.number || github.event.workflow_run.id }}
+  group: dependabot-auto-merge-${{ github.event.workflow_run.id }}
   cancel-in-progress: false
 
 jobs:
-  mark-candidate:
-    name: Mark candidate
-    if: github.event_name == 'pull_request_target' && github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.base.ref == 'develop' && !github.event.pull_request.draft
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    # Etichetta del repository ed etichette della PR; nessuna scrittura di contenuti o Actions.
-    permissions:
-      contents: read
-      pull-requests: write
-    steps:
-      - name: Fetch Dependabot metadata
-        id: dependabot-metadata
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-
-      - name: Apply conservative auto-merge label
-        env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          UPDATE_TYPE: ${{ steps.dependabot-metadata.outputs.update-type }}
-          DEPENDENCY_NAMES: ${{ steps.dependabot-metadata.outputs.dependency-names }}
-          DEPENDENCY_TYPE: ${{ steps.dependabot-metadata.outputs.dependency-type }}
-          PACKAGE_ECOSYSTEM: ${{ steps.dependabot-metadata.outputs.package-ecosystem }}
-          GH_REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-
-          gh label create dependabot-automerge \
-            --description "Dependabot PR eligible for conservative auto-merge" \
-            --color 0E8A16 \
-            --force
-
-          # Posture moderata: review manuale SOLO per i major delle dipendenze
-          # runtime di produzione (non github-actions), che possono cambiare il
-          # comportamento a runtime pur passando la CI. Tutto il resto va in
-          # auto-merge dopo CI verde: tutte le Action (anche major), tutte le
-          # dev-deps (anche major) e i patch/minor delle deps runtime.
-          if [ "${PACKAGE_ECOSYSTEM}" != "github-actions" ] \
-            && [ "${DEPENDENCY_TYPE}" = "direct:production" ] \
-            && [ "${UPDATE_TYPE}" = "version-update:semver-major" ]; then
-            gh pr edit "${PR_URL}" --remove-label dependabot-automerge || true
-            echo "Major runtime production dependency: manual review required."
-            exit 0
-          fi
-
-          # Runner dei test e della mutation: la CI delle PR prova soltanto i moduli critici che
-          # la PR cambia, e un aggiornamento di dipendenze non ne tocca nessuno, quindi il merge
-          # aspetta una campagna manuale riuscita su un modulo Cloudflare.
-          if grep -qE '(^|, )(vitest|@vitest/[^,]+|@stryker-mutator/[^,]+|@cloudflare/vitest-plugin)(,|$)' \
-            <<< "${DEPENDENCY_NAMES}"; then
-            gh pr edit "${PR_URL}" --remove-label dependabot-automerge || true
-            echo "Test runner update: mutation qualification required before merge."
-            exit 0
-          fi
-
-          gh pr edit "${PR_URL}" --add-label dependabot-automerge
-          echo "Dependabot PR marked as an auto-merge candidate."
-
   merge-after-ci:
     name: Merge after CI
-    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request'
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.actor.login == 'dependabot[bot]'
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     # Merge con eliminazione del branch e avvio della CI sul commit integrato.
@@ -95,6 +29,8 @@ jobs:
         env:
           PULL_REQUESTS_JSON: ${{ toJson(github.event.workflow_run.pull_requests) }}
           VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
+          CI_RUN_ID: ${{ github.event.workflow_run.id }}
+          CI_RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -107,11 +43,10 @@ jobs:
             exit 0
           fi
 
-          pr_json="$(gh pr view "${pr_number}" --json author,baseRefName,headRefOid,isDraft,labels,state,url)"
+          pr_json="$(gh pr view "${pr_number}" --json author,baseRefName,headRefOid,isDraft,state,url)"
           merge_allowed="$(jq -r --arg sha "${VERIFIED_SHA}" '
             .state == "OPEN" and .isDraft == false and .baseRefName == "develop"
             and (.author.login | IN("app/dependabot", "dependabot", "dependabot[bot]"))
-            and any(.labels[]; .name == "dependabot-automerge")
             and .headRefOid == $sha
           ' <<< "${pr_json}")"
 
@@ -122,7 +57,22 @@ jobs:
 
           pr_url="$(jq -r '.url' <<< "${pr_json}")"
 
-          gh pr merge "${pr_url}" --squash --delete-branch
+          # La prova di idoneità deve appartenere alla stessa esecuzione CI e alla stessa testa.
+          eligible="$(gh api --paginate "repos/${GH_REPO}/actions/runs/${CI_RUN_ID}/attempts/${CI_RUN_ATTEMPT}/jobs" |
+            jq -s 'any(.[].jobs[]; .name == "Dependabot eligibility" and .conclusion == "success"
+              and any(.steps[]; .name == "Eligible for automatic merge" and .conclusion == "success"))')"
+          if [ "${eligible}" != "true" ]; then
+            echo "Skip auto-merge: the verified CI run did not confirm eligibility."
+            exit 0
+          fi
+
+          signed_head="$(gh api "repos/${GH_REPO}/commits/${VERIFIED_SHA}" --jq '.author.login == "dependabot[bot]" and .commit.verification.verified')"
+          if [ "${signed_head}" != "true" ]; then
+            echo "Skip auto-merge: the verified head is not a signed Dependabot commit."
+            exit 0
+          fi
+
+          gh pr merge "${pr_url}" --match-head-commit "${VERIFIED_SHA}" --squash --delete-branch
           merged_sha="$(gh pr view "${pr_number}" --json mergeCommit --jq '.mergeCommit.oid')"
           gh workflow run ci.yml --ref develop -f expected_sha="${merged_sha}"
           echo "Dependabot PR merged after successful CI."

@@ -45,6 +45,38 @@ permissions:
   pull-requests: read
 
 jobs:
+  dependabot-eligibility:
+    name: Dependabot eligibility
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]' && !github.event.pull_request.draft
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+      - name: Check automatic merge rules
+        id: eligibility
+        env:
+          UPDATE_TYPE: ${{ steps.metadata.outputs.update-type }}
+          DEPENDENCY_NAMES: ${{ steps.metadata.outputs.dependency-names }}
+          DEPENDENCY_TYPE: ${{ steps.metadata.outputs.dependency-type }}
+          PACKAGE_ECOSYSTEM: ${{ steps.metadata.outputs.package-ecosystem }}
+        run: |
+          if [[ -z "${DEPENDENCY_NAMES}" || -z "${DEPENDENCY_TYPE}" || -z "${PACKAGE_ECOSYSTEM}" || -z "${UPDATE_TYPE}" ]]; then
+            exit 0
+          fi
+          if [[ "${PACKAGE_ECOSYSTEM}" != github-actions && "${DEPENDENCY_TYPE}" == direct:production && "${UPDATE_TYPE}" == version-update:semver-major ]]; then
+            exit 0
+          fi
+          # Gli aggiornamenti del runner richiedono la qualifica mutation manuale.
+          if grep -qE '(^|, )(vitest|@vitest/[^,]+|@stryker-mutator/[^,]+|@cloudflare/vitest-plugin)(, |$)' <<< "${DEPENDENCY_NAMES}"; then
+            exit 0
+          fi
+          echo 'eligible=true' >> "${GITHUB_OUTPUT}"
+      - name: Eligible for automatic merge
+        if: steps.eligibility.outputs.eligible == 'true'
+        run: echo "Dependabot update eligible for automatic merge."
+
   # Classificazione, controlli della PR, build e artefatto: le prove browser partono subito dopo,
   # mentre il gate che comprende la build gira nel job `quality`.
   verify:

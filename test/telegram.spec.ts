@@ -214,7 +214,7 @@ describe("testi dei messaggi", () => {
       {
         html:
           "🛒 <b>Nuovo ordine</b> · Negozio &lt;A&amp;B&gt;\n⏳ Codice Fiscale in verifica\n"
-          + `Se arriva, ricevi un nuovo messaggio.\n\n<blockquote>💶 <b>${amountIt}</b>\n`
+          + `Ti avvisiamo se eBay rende disponibile il Codice Fiscale.\n\n<blockquote>💶 <b>${amountIt}</b>\n`
           + "📦 1 × Articolo 1\n📦 1 × Articolo 2\n📦 1 × Articolo 3\ne un altro articolo\n"
           + "🕑 <i>oggi 14:03 · 12-34567-89012</i></blockquote>",
         buttons: [[{ text: "🔗 Apri in FiscalBay", url: `${orderLink}?environment=sandbox` }]],
@@ -288,7 +288,7 @@ describe("testi dei messaggi", () => {
       {
         html:
           "⚠️ <b>Tax code removed</b> · Negozio &lt;A&amp;B&gt;\n"
-          + "The code notified earlier is no longer in the order.\n➖ No tax code\n\n"
+          + "The code notified earlier is no longer in the order.\n➖ Tax code unavailable on eBay\n\n"
           + `<blockquote>👤 Mario Rossi\n💶 <b>${amountEn}</b>\n📦 1 × Articolo 1\n`
           + "📦 1 × Articolo 2\n📦 1 × Articolo 3\nand 2 more items\n"
           + "🕑 <i>today 14:03 · 12-34567-89012</i></blockquote>",
@@ -320,7 +320,7 @@ describe("testi dei messaggi", () => {
       /^✏️ <b>Tax code updated<\/b> · Negozio &lt;A&amp;B&gt;\n\n<blockquote>/u,
     );
     expect(english({ fiscal: "checking", values: [] }, "new").html).toMatch(
-      /^🛒 <b>New order<\/b> · Negozio &lt;A&amp;B&gt;\n⏳ Tax code being checked\nIf it arrives, you get a new message\.\n\n/u,
+      /^🛒 <b>New order<\/b> · Negozio &lt;A&amp;B&gt;\n⏳ Tax code being checked\nWe’ll notify you if eBay makes the tax code available\.\n\n/u,
     );
   });
 
@@ -332,7 +332,11 @@ describe("testi dei messaggi", () => {
         .join("\n");
     const states = [
       [{ fiscal: "checking" }, "⏳ Codice Fiscale in verifica", "⏳ Tax code being checked"],
-      [{ fiscal: "missing" }, "➖ Nessun Codice Fiscale", "➖ No tax code"],
+      [
+        { fiscal: "missing" },
+        "➖ Codice Fiscale non disponibile su eBay",
+        "➖ Tax code unavailable on eBay",
+      ],
       [
         { fiscal: "foreign", country: "DE" },
         "🌍 Fatturazione estera (DE)",
@@ -506,7 +510,7 @@ describe("testi dei messaggi", () => {
       html:
         "📥 <b>Importazione completata</b> · Negozio &lt;A&amp;B&gt;\n"
         + "📦 Un ordine · 🧾 <b>0</b> con Codice Fiscale o P. IVA\n🗓 dal 1 nov 2025 al 25 ott\n"
-        + "<i>Gli ordini importati non ricevono messaggi singoli: da ora arrivano quelli nuovi.</i>",
+        + "<i>Questo riepilogo comprende gli ordini importati. Da ora riceverai le notifiche per i nuovi ordini.</i>",
       buttons: [
         [{ text: "🔗 Apri gli ordini", url: "https://fiscalbay.invalid/app/ordini?negozio=s-1" }],
       ],
@@ -523,7 +527,7 @@ describe("testi dei messaggi", () => {
       html:
         "📥 <b>Import completed</b> · Negozio &lt;A&amp;B&gt;\n"
         + "📦 3 orders · 🧾 <b>2</b> with a tax code or VAT\n🗓 from 1 Nov 2025 to 25 Oct\n"
-        + "<i>Imported orders get no individual messages: new orders arrive from now on.</i>",
+        + "<i>This summary covers the imported orders. From now on you’ll receive notifications for new orders.</i>",
       buttons: [
         [
           {
