@@ -282,7 +282,7 @@ export const en: AppCopy = {
       identity_missing: "eBay does not let us recognise this buyer in their previous orders.",
       none: "No previous order from this buyer has a tax code or VAT number to suggest.",
       ambiguous:
-        "This buyer’s previous orders show different details: we suggest nothing for those details.",
+        "The codes on this buyer’s previous orders don’t match. Ask the buyer which one to use.",
     },
     messageLanguage: "Message language",
     messageText: "Text for the buyer",
@@ -547,7 +547,7 @@ export const en: AppCopy = {
       premium: "Pro",
       freeSummary: "One active store, the last 30 days of orders, CSV.",
       waitlisted:
-        "The Free plan is full and your account is on the waiting list: FiscalBay does not read your stores or offer Free unlocks until you are admitted.",
+        "The Free plan is full. You’re on the waiting list. Store syncing and order unlocks will be available when you’re admitted.",
       waitlistedPurchase: "Meanwhile you can connect a store and choose the trial or Pro.",
       unlocksCycle: "Orders unlocked this cycle",
       unlocksUsed: (used, limit) => `${used} of ${limit}`,

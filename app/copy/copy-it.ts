@@ -303,7 +303,7 @@ export const it = {
         "eBay non permette di riconoscere questo acquirente nei suoi ordini precedenti.",
       none: "Nessun ordine precedente di questo acquirente ha un Codice Fiscale o una Partita IVA da proporre.",
       ambiguous:
-        "Gli ordini precedenti di questo acquirente riportano dati diversi: per quei dati non proponiamo nulla.",
+        "Nei precedenti ordini dell’acquirente i codici non coincidono. Verifica con l’acquirente quale usare.",
     },
     messageLanguage: "Lingua del messaggio",
     messageText: "Testo per l’acquirente",
@@ -574,7 +574,7 @@ export const it = {
       premium: "Pro",
       freeSummary: "Un negozio attivo, ultimi 30 giorni di ordini, CSV.",
       waitlisted:
-        "Il piano Free è al completo e il tuo account è in lista d’attesa: FiscalBay non legge i tuoi negozi e non offre gli sblocchi del Free finché non verrai ammesso.",
+        "Il piano Free è al completo. Sei in lista d’attesa. La lettura dei negozi e gli sblocchi saranno disponibili quando avrai accesso al piano.",
       waitlistedPurchase: "Intanto puoi collegare un negozio e scegliere la prova o Pro.",
       unlocksCycle: "Ordini sbloccati in questo ciclo",
       unlocksUsed: (used: number, limit: number) => `${used} di ${limit}`,

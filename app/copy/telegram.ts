@@ -155,7 +155,7 @@ export const telegramBotCopy = {
     back: "Indietro",
     unlink: "Scollega la chat",
     unlinkQuestion:
-      "Scollegare questa chat? Le notifiche in attesa si annullano e la chat non riceve più nulla finché non la colleghi di nuovo dal sito.",
+      "Scollegare questa chat? FiscalBay annullerà le notifiche in attesa. Per riceverne altre, ricollega la chat dal sito.",
     unlinkConfirm: "Sì, scollega",
     cancel: "Annulla",
     unlinked: `Chat scollegata. Puoi collegarla di nuovo da FiscalBay, in ${shared.it.notifications}.`,
@@ -231,7 +231,7 @@ export const telegramBotCopy = {
     back: "Back",
     unlink: "Unlink this chat",
     unlinkQuestion:
-      "Unlink this chat? Pending notifications are cancelled and the chat receives nothing until you link it again on the website.",
+      "Unlink this chat? FiscalBay will cancel pending notifications. To receive new ones, link the chat again on the website.",
     unlinkConfirm: "Yes, unlink",
     cancel: "Cancel",
     unlinked: `Chat unlinked. You can link it again in FiscalBay, under ${shared.en.notifications}.`,

@@ -16,4 +16,4 @@
 
 ### Altre modifiche
 
-- Home, Funzionalità e Guide precisano quando è disponibile il Codice Fiscale e come usarlo nel gestionale.
+- Le Guide spiegano come cercare il Codice Fiscale di un ordine, chiederlo all’acquirente ed esportare i dati per il gestionale. Le FAQ precisano quali permessi concedi su eBay.

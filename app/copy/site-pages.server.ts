@@ -271,11 +271,11 @@ const it = {
       },
       {
         title: "Accesso protetto",
-        body: "Passkey, Google, eBay o password, con le sessioni attive sotto il tuo controllo.",
+        body: "Da Impostazioni › Account puoi vedere dove hai effettuato l’accesso e chiudere una sessione.",
       },
       {
         title: "Pagamenti con Stripe",
-        body: "I dati della carta restano a Stripe: FiscalBay non li vede.",
+        body: "Inserisci i dati della carta direttamente su Stripe.",
       },
     ],
     detailsTitle: "Nel dettaglio",
@@ -392,7 +392,7 @@ const it = {
       {
         topic: { id: "dati", title: "Permessi e dati" },
         q: "Quali permessi chiede FiscalBay su eBay?",
-        a: "Soltanto la lettura degli ordini e dell’identità del negozio. FiscalBay non modifica nulla sul tuo account eBay.",
+        a: "Autorizzi FiscalBay a leggere i tuoi ordini e a identificare il negozio. Il collegamento è in sola lettura.",
       },
       {
         q: "Dove sono conservati i dati?",
@@ -662,12 +662,9 @@ const en: SitePagesCopy = {
       },
       {
         title: "Protected sign-in",
-        body: "Passkey, Google, eBay or password, with active sessions under your control.",
+        body: "Open Settings › Account to see where you’re signed in and sign out a device.",
       },
-      {
-        title: "Payments with Stripe",
-        body: "Card details stay with Stripe: FiscalBay never sees them.",
-      },
+      { title: "Payments with Stripe", body: "You enter your card details directly on Stripe." },
     ],
     detailsTitle: "In detail",
     details: [
@@ -776,7 +773,7 @@ const en: SitePagesCopy = {
       {
         topic: { id: "dati", title: "Permissions and data" },
         q: "Which permissions does FiscalBay ask for on eBay?",
-        a: "Only reading your orders and your store’s identity. FiscalBay never changes anything on your eBay account.",
+        a: "You give FiscalBay read-only access to your orders and store identity.",
       },
       {
         q: "Where is the data stored?",

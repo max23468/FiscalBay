@@ -192,9 +192,9 @@ export const guides: Record<
         nav: "Codice Fiscale non visibile",
         description:
           "L’acquirente dice di aver inserito il Codice Fiscale, ma nell’ordine eBay non c’è. Dove finisce il dato e come leggerlo senza chiederlo di nuovo.",
-        lead: "Hai attivato la richiesta del Codice Fiscale, l’acquirente giura di averlo inserito e nell’ordine non lo trovi. Ha ragione lui. Il dato c’è, solo che eBay non lo fa vedere.",
+        lead: "Anche se l’acquirente ha inserito il Codice Fiscale al pagamento, eBay non lo mostra nella pagina dell’ordine. Prima di chiederlo di nuovo, apri lo stesso ordine in FiscalBay.",
         published: "2026-11-04",
-        updated: "2026-11-10",
+        updated: "2026-12-03",
         sources: [
           { label: "eBay: Console venditori e report degli ordini", href: sourceLinks.sellerHub },
         ],
@@ -238,9 +238,9 @@ export const guides: Record<
         nav: "Chiedere il Codice Fiscale",
         description:
           "Come chiedere il Codice Fiscale a un acquirente eBay dopo la vendita: quando scrivere, cosa dire e un messaggio da copiare.",
-        lead: "L’ordine non ha il Codice Fiscale e a te serve per la fattura. Puoi chiederlo all’acquirente, e con il messaggio giusto le risposte arrivano più spesso.",
+        lead: "Se ti serve il Codice Fiscale per la fattura, cerca l’ordine in FiscalBay. Se il campo è vuoto, puoi copiare il messaggio per l’acquirente e inviarlo da eBay.",
         published: "2026-11-04",
-        updated: "2026-11-05",
+        updated: "2026-12-03",
         sections: [
           {
             title: "Prima controlla l’ordine",
@@ -342,9 +342,9 @@ export const guides: Record<
         nav: "Export in Excel o CSV",
         description:
           "Come raccogliere Codice Fiscale e Partita IVA degli ordini eBay ed esportarli in CSV o Excel, pronti per il gestionale o il software di fatturazione.",
-        lead: "Colleghi il negozio eBay a FiscalBay in sola lettura. FiscalBay legge gli ordini e riporta Codice Fiscale e Partita IVA quando l’acquirente li ha inseriti ed eBay li rende disponibili. Poi esporti gli ordini in CSV con il piano Free, o in Excel (XLSX) con Pro, e importi il file nel gestionale o nel software di fatturazione.",
+        lead: "Collega il negozio eBay a FiscalBay in sola lettura. Per portare gli ordini nel gestionale, esportali in CSV con Free o in Excel (XLSX) con Pro. Il file include Codice Fiscale e Partita IVA quando l’acquirente li ha inseriti ed eBay li fornisce.",
         published: "2026-11-03",
-        updated: "2026-11-10",
+        updated: "2026-12-03",
         sections: [
           {
             title: "Cosa manca nel report di eBay",
@@ -376,7 +376,7 @@ export const guides: Record<
           {
             title: "Le fatture le emetti dal tuo software",
             body: [
-              "FiscalBay fornisce i dati degli ordini e non emette fatture elettroniche: le prepari e le invii dal tuo software di fatturazione.",
+              "Importa il file di FiscalBay nel tuo software di fatturazione. Da lì puoi preparare e inviare le fatture elettroniche.",
             ],
           },
         ],
@@ -403,9 +403,9 @@ export const guides: Record<
         nav: "Partita IVA dell’acquirente",
         description:
           "Quando un ordine eBay ha la Partita IVA dell’acquirente, dove trovarla e cosa serve per fatturare a un’azienda o a un professionista.",
-        lead: "Chi compra su eBay per la propria attività può inserire la Partita IVA al pagamento. Come per il Codice Fiscale, eBay la salva con l’ordine ma non la mette nel report.",
+        lead: "Chi acquista per la propria attività può indicare la Partita IVA al pagamento. eBay la associa all’ordine e la esclude dal report. Per copiarla, apri l’ordine in FiscalBay.",
         published: "2026-11-03",
-        updated: "2026-11-10",
+        updated: "2026-12-03",
         sources: [
           {
             label: "Agenzia delle Entrate: come si predispone una fattura elettronica",
@@ -524,9 +524,9 @@ export const guides: Record<
         nav: "Console venditori e Ready Pro",
         description:
           "FiscalBay, Console venditori eBay e Ready Pro a confronto: Codice Fiscale e Partita IVA degli acquirenti, ricerca, più negozi, export e fatture.",
-        lead: "Per avere Codice Fiscale e Partita IVA degli acquirenti eBay hai tre strade: la Console venditori di eBay, un gestionale completo come Ready Pro o FiscalBay. Ecco cosa fa ciascuna, con le fonti.",
+        lead: "Se devi fatturare una vendita eBay, quali dati trovi nella Console venditori, in Ready Pro e in FiscalBay? Il confronto copre anche ricerca, esportazione e gestione di più negozi.",
         published: "2026-11-10",
-        updated: "2026-11-10",
+        updated: "2026-12-03",
         sections: [
           {
             title: "Console venditori eBay",
@@ -546,7 +546,7 @@ export const guides: Record<
             title: "FiscalBay",
             body: [
               "È un servizio web che apri dal browser, collegato al negozio in sola lettura. Legge gli ordini da solo e mostra Codice Fiscale e Partita IVA nella scheda di ogni ordine, quando l’acquirente li ha inseriti ed eBay li rende disponibili.",
-              "Li cerchi come un numero d’ordine e li esporti in CSV, o in Excel con Pro. Con Pro colleghi anche più negozi. Non emette fatture: i dati vanno nel tuo software di fatturazione.",
+              "Puoi cercare un ordine per Codice Fiscale o Partita IVA ed esportare i dati in CSV per il tuo software di fatturazione. Con Pro puoi anche esportarli in Excel e collegare più negozi.",
             ],
           },
           {
@@ -716,9 +716,9 @@ export const guides: Record<
         nav: "Tax code not visible",
         description:
           "The buyer says they entered their tax code, but it is not on the eBay order. The data exists: where it goes and how to read it without asking again.",
-        lead: "You turned on the tax code request, the buyer swears they entered it, and you cannot find it on the order. They are right. The data is there, eBay just does not show it.",
+        lead: "Even when the buyer enters a tax code at checkout, eBay leaves it off the order page. Before asking the buyer again, open the same order in FiscalBay.",
         published: "2026-11-04",
-        updated: "2026-11-10",
+        updated: "2026-12-03",
         sources: [
           {
             label: "eBay: Seller Hub and the order report (in Italian)",
@@ -765,9 +765,9 @@ export const guides: Record<
         nav: "Asking for the tax code",
         description:
           "How to ask an eBay buyer for their tax code (Codice Fiscale) after the sale: when to write, what to say and a ready message to copy.",
-        lead: "The order has no tax code and you need it for the invoice. You can ask the buyer, and with the right message replies come more often.",
+        lead: "If you need a tax code for an invoice, find the order in FiscalBay. If the field is empty, copy the message template and send it to the buyer through eBay.",
         published: "2026-11-04",
-        updated: "2026-11-05",
+        updated: "2026-12-03",
         sections: [
           {
             title: "Check the order first",
@@ -870,9 +870,9 @@ export const guides: Record<
         nav: "Export to Excel or CSV",
         description:
           "How to collect the tax code (Codice Fiscale) and VAT number of your eBay orders and export them to CSV or Excel for your invoicing software.",
-        lead: "Connect your eBay store to FiscalBay, read-only. FiscalBay reads your orders and brings in the tax code (Codice Fiscale) and VAT number (Partita IVA) when the buyer entered them and eBay makes them available. Then export the orders to CSV on the Free plan, or to Excel (XLSX) with Pro, and import the file into your management or invoicing software.",
+        lead: "Connect your eBay store to FiscalBay with read-only access. To import orders into your invoicing software, export a CSV file on Free or an Excel (XLSX) file on Pro. The file includes the tax code (Codice Fiscale) and VAT number (Partita IVA) when the buyer has entered them and eBay provides them.",
         published: "2026-11-03",
-        updated: "2026-11-10",
+        updated: "2026-12-03",
         sections: [
           {
             title: "What eBay’s report leaves out",
@@ -904,7 +904,7 @@ export const guides: Record<
           {
             title: "You issue invoices from your own software",
             body: [
-              "FiscalBay provides your order data and does not issue e-invoices: you prepare and send them from your invoicing software.",
+              "Import the FiscalBay file into your invoicing software, then use that software to prepare and send your e-invoices.",
             ],
           },
         ],
@@ -934,9 +934,9 @@ export const guides: Record<
         nav: "The buyer’s VAT number",
         description:
           "When an eBay order has the buyer’s VAT number, where to find it and what you need to invoice a business or professional.",
-        lead: "Buyers purchasing on eBay for their business can enter a VAT number (Partita IVA) at checkout. As with the tax code (Codice Fiscale), eBay saves it with the order but leaves it out of the report.",
+        lead: "Buyers can enter a VAT number at checkout when purchasing for their business. eBay stores it with the order and leaves it out of the report. To copy it, open the order in FiscalBay.",
         published: "2026-11-03",
-        updated: "2026-11-10",
+        updated: "2026-12-03",
         sources: [
           {
             label: "Agenzia delle Entrate: how to prepare an e-invoice (in Italian)",
@@ -1055,9 +1055,9 @@ export const guides: Record<
         nav: "Seller Hub and Ready Pro",
         description:
           "FiscalBay, eBay Seller Hub and Ready Pro compared: buyers’ tax codes (Codice Fiscale) and VAT numbers, search, multiple stores, export and invoices.",
-        lead: "To get eBay buyers’ tax codes (Codice Fiscale) and VAT numbers (Partita IVA) you have three options: eBay’s Seller Hub, a full management program such as Ready Pro, or FiscalBay. Here is what each one does, with sources.",
+        lead: "Which buyer details can you find in Seller Hub, Ready Pro and FiscalBay when you need to invoice an eBay sale? The comparison also covers search, exports and managing multiple stores.",
         published: "2026-11-10",
-        updated: "2026-11-10",
+        updated: "2026-12-03",
         sections: [
           {
             title: "eBay Seller Hub",
@@ -1077,7 +1077,7 @@ export const guides: Record<
             title: "FiscalBay",
             body: [
               "It is a web service you open in the browser, connected to your store read-only. It reads orders on its own and shows the tax code and VAT number on each order card, when the buyer entered them and eBay makes them available.",
-              "You search for them like an order number and export them to CSV, or to Excel with Pro. With Pro you also connect more stores. It does not issue invoices: the data goes into your invoicing software.",
+              "You can find an order by tax code or VAT number and export the details to CSV for your invoicing software. With Pro you can also export to Excel and connect multiple stores.",
             ],
           },
           {
