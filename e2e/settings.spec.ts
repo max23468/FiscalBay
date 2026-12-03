@@ -754,6 +754,18 @@ test.describe("assistenza reale", () => {
       const it = language === "it";
       const id = `support-${language}-${browserName}`;
       await useLocalAccount(context, "member", baseURL!, id);
+      // La preview usa la chiave di test. Siteverify verifica il token di prova, mentre il
+      // browser non dipende dal download dello script esterno per collaudare il modulo.
+      await page.route("https://challenges.cloudflare.com/turnstile/v0/api.js*", (route) =>
+        route.fulfill({
+          contentType: "text/javascript",
+          body: `window.turnstile = {
+            render(_, options) { this.options = options; return "widget"; },
+            execute() { this.options.callback("XXXX.DUMMY.TOKEN.XXXX"); },
+            reset() {}, remove() {},
+          };`,
+        }),
+      );
       await open(page, `${it ? "" : "/en"}/app/impostazioni/supporto`);
       const message = page.getByRole("textbox", {
         name: it ? "Messaggio" : "Message",
