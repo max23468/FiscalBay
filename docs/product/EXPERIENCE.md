@@ -2,6 +2,8 @@
 
 Architettura dell'informazione, Impostazioni, onboarding, brand, design system e sito pubblico.
 
+Nel sito, nell’app e nei messaggi Telegram si scrive per il venditore, in italiano e in inglese. Un avviso spiega cosa è successo e, se serve, come intervenire. Per i dati fiscali si distingue ciò che eBay fornisce ora dall’ultimo valore ricevuto. Un testo sotto un titolo o un pulsante serve quando aggiunge un’informazione che cambia la scelta, per esempio quali dati si perdono eliminando un negozio.
+
 <a id="s16"></a>
 ## 16. Architettura dell'informazione e route
 

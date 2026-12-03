@@ -79,7 +79,7 @@ export const en: AppCopy = {
         `${store}: the eBay authorisation expires on ${date}. Reconnect the store by then.`,
       updateTitle: "New eBay authorisation",
       updateBody: (store, date) =>
-        `${store}: reconnect the store by ${date}, when eBay switches off its previous APIs.`,
+        `${store}: reconnect the store by ${date} to keep seeing item images, the store profile and unpaid purchases.`,
       ebayDownTitle: "eBay is not responding",
       ebayDownBody: "Syncing will resume as soon as eBay is available again.",
       readFailedTitle: "Update failed",
@@ -123,7 +123,8 @@ export const en: AppCopy = {
     label: "Demo with sample data",
     note: "Connect your eBay store to see your own orders here.",
     start: "Start for free",
-    readOnly: "Nothing is saved in the demo: create a free account to do this with your store.",
+    readOnly:
+      "Changes aren’t saved in the demo. To work with your orders, create a free account and connect your store.",
   },
   orders: {
     title: "Orders",
@@ -169,11 +170,13 @@ export const en: AppCopy = {
     billingData: "Billing details",
     copyBillingData: "Copy billing details",
     fiscalNotice: {
-      lastKnown: "The latest read from eBay failed: the value read earlier is still shown.",
-      checking: "New read from eBay in progress.",
+      lastKnown:
+        "FiscalBay couldn’t update this detail. You’re seeing the last value received from eBay.",
+      checking: "FiscalBay is checking this detail with eBay again.",
       notReturned:
-        "eBay’s latest read does not include this value: the one read earlier is still shown.",
-      masked: "eBay now hides this value: the one read earlier is still shown.",
+        "eBay left this detail out of its latest update. You’re seeing the previous value.",
+      masked:
+        "eBay now hides this detail. You’re seeing the last value received before it was hidden.",
     },
     missingReason: {
       masked: "eBay hides the tax code for this order.",
@@ -301,7 +304,7 @@ export const en: AppCopy = {
       "FiscalBay is not reading eBay during maintenance: orders will appear when reads resume.",
     storeReadFailedTitle: (store) => `${store}: update failed`,
     storeReadFailedBody: (time) =>
-      `Orders from this store are up to date as of ${time}. Other stores continue and FiscalBay retries automatically.`,
+      `Orders from this store are up to date as of ${time}. FiscalBay will try again automatically. Your other stores continue to sync.`,
     quotaTitle: "No unlocks left this cycle",
     quotaBody: (date) =>
       `You can still view and search all orders. Tax codes and VAT numbers of new orders stay locked until ${date}.`,
@@ -326,7 +329,7 @@ export const en: AppCopy = {
       `The eBay authorisation expires on ${date}. Reconnect the store by then to keep syncing.`,
     consentUpdateTitle: (store) => `${store}: new eBay authorisation`,
     consentUpdateBody: (date) =>
-      `On ${date} eBay switches off the APIs FiscalBay uses to read item images, the store profile and purchases not yet paid. Reconnect the store by then to keep seeing them. Orders and tax codes stay available.`,
+      `Reconnect your store by ${date} to keep seeing item images, the store profile and unpaid purchases. Orders and tax codes stay available.`,
     importingStatus: (count) =>
       `Importing: ${grouped(count)} ${plural(count, "order", "orders")} so far`,
     firstUseTitle: "No store connected",
@@ -483,7 +486,7 @@ export const en: AppCopy = {
       "Disconnecting the store does not cancel the Pro subscription: scheduled charges still apply.",
     disconnectSubscriptionLink: "Manage subscription",
     deleteBody:
-      "The store will be removed from FiscalBay and all its imported orders will be deleted. This cannot be undone. Your store on eBay and your FiscalBay subscription will not change.",
+      "This permanently deletes the store and all its imported orders from FiscalBay. Your store on eBay and your FiscalBay subscription stay as they are.",
     deleteLabel: "Type the store name to confirm",
     issue: {
       reconnect: { title: "Connection expired", body: "Syncing is paused. Reconnect the store." },
@@ -711,7 +714,8 @@ export const en: AppCopy = {
       exportFailed: "File not created. Try again later.",
       exportEmpty: "No orders to export with these choices.",
       exportGone: "File no longer available. Create it again.",
-      exportQueued: "File being prepared: the bell will tell you when it is ready.",
+      exportQueued:
+        "We’re preparing your file. You’ll get a notification when it’s ready to download.",
       exportBusy: (max) =>
         `You already have ${max} files being prepared: you can create another one when one is ready.`,
       exportTooManyRows:
@@ -850,7 +854,6 @@ export const en: AppCopy = {
     },
     privacy: {
       terms: termsTitle,
-      termsBody: "The conditions for using FiscalBay.",
       termsUpdateBody: "A new version is available: accept it once you have read it.",
       readTerms: "Read the terms",
       acceptTerms: "Accept",
@@ -1051,7 +1054,7 @@ export const en: AppCopy = {
     },
     verificationSession: {
       title: "Sign in to confirm your email",
-      body: "This link confirms your email only when you open it where you are already signed in to the same account. Sign in with eBay or Google, then open the link again.",
+      body: "Sign in to FiscalBay with eBay or Google. Then reopen the link in the same browser, using the account whose email you want to confirm.",
     },
   },
   accountDeletion: {
@@ -1066,11 +1069,11 @@ export const en: AppCopy = {
     sandbox: { name: "eBay Sandbox", detail: "Test accounts" },
     reconnectTitle: "Reconnect an eBay store",
     reconnectIntro:
-      "We’ll take you to eBay to renew the authorisation. Sign in with the seller account of the store you want to reconnect: FiscalBay recognises it and keeps the orders already imported.",
+      "On eBay, sign in with the store’s seller account and renew the authorisation. Your imported orders will still be in FiscalBay.",
     intro:
-      "We’ll take you to eBay to authorise FiscalBay. Sign in with the seller account of the store you want to connect: it can differ from the one you use to sign in to FiscalBay.",
+      "On eBay, sign in with the seller account you want to connect and authorise FiscalBay. This can be a different account from the one you use to sign in to FiscalBay.",
     points: [
-      "FiscalBay reads orders and the tax codes (Codici Fiscali) eBay makes available, read-only.",
+      "You authorise FiscalBay to read your orders and the tax codes (Codici Fiscali) available on eBay.",
       "It changes nothing on eBay and never contacts buyers.",
       "It doesn’t ask for the email address of your eBay account.",
       "An eBay store can be connected to only one FiscalBay account.",

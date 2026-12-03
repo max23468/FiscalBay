@@ -92,7 +92,7 @@ export const it = {
         `${store}: l’autorizzazione eBay scade il ${date}. Ricollega il negozio entro quella data.`,
       updateTitle: "Nuova autorizzazione eBay",
       updateBody: (store: string, date: string) =>
-        `${store}: ricollega il negozio entro il ${date}, quando eBay spegne le API precedenti.`,
+        `${store}: ricollega il negozio entro il ${date} per continuare a vedere le immagini degli articoli, il profilo e gli acquisti non ancora pagati.`,
       ebayDownTitle: "eBay non risponde",
       ebayDownBody: "La sincronizzazione riprenderà appena eBay torna disponibile.",
       readFailedTitle: "Aggiornamento non riuscito",
@@ -137,7 +137,8 @@ export const it = {
     label: "Demo con dati di esempio",
     note: "Collega il tuo negozio eBay per vedere qui i tuoi ordini.",
     start: "Inizia gratis",
-    readOnly: "Nella demo non si salva nulla: crea un account gratis per farlo con il tuo negozio.",
+    readOnly:
+      "La demo non salva le modifiche. Per lavorare sui tuoi ordini, crea un account gratuito e collega il negozio.",
   },
   orders: {
     title: "Ordini",
@@ -184,11 +185,11 @@ export const it = {
     copyBillingData: "Copia dati di fatturazione",
     fiscalNotice: {
       lastKnown:
-        "Ultima lettura da eBay non riuscita: resta mostrato il valore letto in precedenza.",
-      checking: "Nuova lettura da eBay in corso.",
+        "FiscalBay non è riuscito ad aggiornare il dato. Vedi l’ultimo valore ricevuto da eBay.",
+      checking: "FiscalBay sta ricontrollando il dato su eBay.",
       notReturned:
-        "L’ultima lettura di eBay non riporta questo dato: resta mostrato il valore letto in precedenza.",
-      masked: "eBay ora nasconde questo dato: resta mostrato il valore letto in precedenza.",
+        "Nell’ultimo aggiornamento eBay ha omesso il dato. Vedi il valore ricevuto in precedenza.",
+      masked: "eBay ora nasconde il dato. Vedi l’ultimo valore ricevuto prima che fosse nascosto.",
     },
     missingReason: {
       masked: "eBay nasconde il Codice Fiscale di questo ordine.",
@@ -324,7 +325,7 @@ export const it = {
       "Per manutenzione FiscalBay non legge eBay: gli ordini compariranno quando le letture riprendono.",
     storeReadFailedTitle: (store: string) => `${store}: aggiornamento non riuscito`,
     storeReadFailedBody: (time: string) =>
-      `Gli ordini di questo negozio sono aggiornati al ${time}. Gli altri negozi continuano e FiscalBay riprova automaticamente.`,
+      `Gli ordini di questo negozio sono aggiornati al ${time}. FiscalBay riprova automaticamente. Gli altri negozi continuano ad aggiornarsi.`,
     quotaTitle: "Sblocchi esauriti per questo ciclo",
     quotaBody: (date: string) =>
       `Puoi consultare e cercare tutti gli ordini. Codice Fiscale e Partita IVA dei nuovi ordini restano da sbloccare fino al ${date}.`,
@@ -350,7 +351,7 @@ export const it = {
       `L’autorizzazione eBay scade il ${date}. Ricollega il negozio entro quella data per non interrompere la sincronizzazione.`,
     consentUpdateTitle: (store: string) => `${store}: nuova autorizzazione eBay`,
     consentUpdateBody: (date: string) =>
-      `Il ${date} eBay spegne le API da cui FiscalBay legge immagini degli articoli, profilo del negozio e acquisti non ancora pagati. Ricollega il negozio entro quella data per continuare a vederli. Ordini e Codici Fiscali restano disponibili.`,
+      `Ricollega il negozio entro il ${date} per continuare a vedere le immagini degli articoli, il profilo del negozio e gli acquisti non ancora pagati. Ordini e Codici Fiscali restano disponibili.`,
     importingStatus: (count: number) =>
       `Importazione in corso: ${grouped(count)} ${plural(count, "ordine", "ordini")} finora`,
     firstUseTitle: "Nessun negozio collegato",
@@ -508,7 +509,7 @@ export const it = {
       "Scollegare il negozio non disdice l’abbonamento Pro: gli addebiti previsti restano.",
     disconnectSubscriptionLink: "Gestisci l’abbonamento",
     deleteBody:
-      "Il negozio verrà rimosso da FiscalBay e tutti i suoi ordini importati saranno eliminati. Questa operazione non può essere annullata. Il negozio su eBay e l’abbonamento FiscalBay non vengono modificati.",
+      "Elimini definitivamente da FiscalBay il negozio e tutti i suoi ordini importati. Il negozio su eBay e l’abbonamento FiscalBay restano invariati.",
     deleteLabel: "Scrivi il nome del negozio per confermare",
     issue: {
       reconnect: {
@@ -738,7 +739,7 @@ export const it = {
       exportFailed: "File non creato. Riprova più tardi.",
       exportEmpty: "Nessun ordine da esportare con queste scelte.",
       exportGone: "File non più disponibile. Crealo di nuovo.",
-      exportQueued: "File in preparazione: ti avvisiamo nella campanella quando è pronto.",
+      exportQueued: "Stiamo preparando il file. Riceverai una notifica quando potrai scaricarlo.",
       exportBusy: (max: number) =>
         `Hai già ${max} file in preparazione: potrai crearne un altro quando uno sarà pronto.`,
       exportTooManyRows:
@@ -879,7 +880,6 @@ export const it = {
     },
     privacy: {
       terms: termsTitle,
-      termsBody: "Le condizioni d’uso di FiscalBay.",
       termsUpdateBody: "È disponibile una nuova versione: accettala quando l’hai letta.",
       readTerms: "Leggi i termini",
       acceptTerms: "Accetta",
@@ -1082,7 +1082,7 @@ export const it = {
     },
     verificationSession: {
       title: "Accedi per confermare l’email",
-      body: "Questo link conferma l’email solo se lo apri dove hai già effettuato l’accesso con lo stesso account. Accedi con eBay o Google e apri di nuovo il link.",
+      body: "Accedi a FiscalBay con eBay o Google. Poi riapri il link nello stesso browser, con l’account per cui vuoi confermare l’email.",
     },
   },
   accountDeletion: {
@@ -1097,11 +1097,11 @@ export const it = {
     sandbox: { name: "eBay Sandbox", detail: "Account di prova" },
     reconnectTitle: "Ricollega un negozio eBay",
     reconnectIntro:
-      "Ti portiamo su eBay per rinnovare l’autorizzazione. Accedi con l’account venditore del negozio da ricollegare: FiscalBay lo riconosce e conserva gli ordini già importati.",
+      "Su eBay, accedi con l’account venditore del negozio da ricollegare e rinnova l’autorizzazione. Ritroverai in FiscalBay gli ordini già importati.",
     intro:
-      "Ti portiamo su eBay per autorizzare FiscalBay. Accedi con l’account venditore del negozio da collegare: può essere diverso da quello che usi per entrare in FiscalBay.",
+      "Su eBay, accedi con l’account venditore del negozio che vuoi collegare e autorizza FiscalBay. Puoi usare un account diverso da quello con cui accedi a FiscalBay.",
     points: [
-      "FiscalBay legge gli ordini e i Codici Fiscali che eBay rende disponibili, in sola lettura.",
+      "Autorizzi FiscalBay a leggere i tuoi ordini e i Codici Fiscali disponibili su eBay.",
       "Non modifica nulla su eBay e non contatta gli acquirenti.",
       "Non chiede l’indirizzo email del tuo account eBay.",
       "Un negozio eBay può essere collegato a un solo account FiscalBay.",

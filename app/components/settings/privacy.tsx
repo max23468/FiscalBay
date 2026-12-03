@@ -77,7 +77,7 @@ export function PrivacySection({
     {
       path: termsPath,
       title: t.settings.privacy.terms,
-      body: termsUpdate ? t.settings.privacy.termsUpdateBody : t.settings.privacy.termsBody,
+      body: termsUpdate ? t.settings.privacy.termsUpdateBody : null,
       action: t.settings.privacy.readTerms,
       accept: termsUpdate,
     },
@@ -103,7 +103,7 @@ export function PrivacySection({
           <li key={entry.path} className={settingsRow}>
             <span className={settingsRowText}>
               <span className="font-medium">{entry.title}</span>
-              <span className="text-sm text-muted-foreground">{entry.body}</span>
+              {entry.body && <span className="text-sm text-muted-foreground">{entry.body}</span>}
             </span>
             <span className="flex flex-wrap gap-2">
               <Link

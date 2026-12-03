@@ -174,8 +174,8 @@ export function llms(origin: string) {
  * con il testo della pagina, non a ogni rilascio. Le guide portano la propria data.
  */
 const pageUpdates: Record<(typeof sitemapPages)[number], string> = {
-  "/": "2026-11-29",
-  "/funzionalita": "2026-11-29",
+  "/": "2026-12-03",
+  "/funzionalita": "2026-12-03",
   "/prezzi": "2026-11-29",
   "/sicurezza": "2026-11-29",
   "/faq": "2026-11-29",

@@ -25,7 +25,7 @@ const it = {
     description:
       "Recupera e gestisci il Codice Fiscale dei tuoi ordini eBay, quando disponibile su eBay, con sincronizzazione automatica, export e notifiche.",
     hero: "FiscalBay: trova e gestisci il Codice Fiscale degli acquirenti eBay.",
-    body: "Colleghi il tuo negozio eBay e FiscalBay riporta il Codice Fiscale dell’acquirente, quando disponibile su eBay, pronto da copiare ed esportare. Anche la Partita IVA, se c’è.",
+    body: "Collega il tuo negozio per copiare o esportare il Codice Fiscale e la Partita IVA che eBay fornisce per ciascun ordine.",
     howItWorks: "Come funziona",
     demo: "Guarda la demo",
     trust: [
@@ -36,11 +36,11 @@ const it = {
     steps: [
       {
         title: "Collega eBay",
-        body: "Accedi a eBay e autorizzi FiscalBay a leggere i tuoi ordini.",
+        body: "Accedi a eBay e autorizza FiscalBay a leggere i tuoi ordini.",
       },
       {
         title: "FiscalBay legge gli ordini",
-        body: "Importa gli ordini recenti, poi legge da solo i nuovi e individua il Codice Fiscale, quando disponibile su eBay.",
+        body: "Importa gli ordini recenti e quelli nuovi con il Codice Fiscale, se eBay lo fornisce.",
       },
       {
         title: "Consulta, copia ed esporta",
@@ -52,13 +52,13 @@ const it = {
       {
         shot: "scheda",
         title: "Il Codice Fiscale nella scheda dell’ordine",
-        body: "Ogni ordine mostra acquirente, indirizzo di fatturazione e Codice Fiscale, quando disponibile su eBay, pronto da copiare con un clic. Se c’è, anche la Partita IVA.",
+        body: "Apri l’ordine per vedere i dati di fatturazione ricevuti da eBay e copiare il Codice Fiscale o la Partita IVA dell’acquirente.",
         premium: false,
       },
       {
         shot: "telegram",
-        title: "Ogni nuovo ordine su Telegram",
-        body: "Il bot ti scrive appena arriva un ordine, con il Codice Fiscale da copiare direttamente dal messaggio.",
+        title: "Notifiche degli ordini su Telegram",
+        body: "Scegli quali ordini ricevere su Telegram. Se eBay fornisce il Codice Fiscale, puoi copiarlo dal messaggio.",
         premium: true,
       },
       {
@@ -112,13 +112,13 @@ const it = {
     metaTitle: "Codice Fiscale e Partita IVA dagli ordini eBay",
     description:
       "Codice Fiscale e Partita IVA dagli ordini eBay, sincronizzazione automatica, ricerca, export CSV e XLSX, notifiche Telegram e più negozi.",
-    lead: "Il Codice Fiscale dei tuoi ordini eBay a portata di mano, dal collegamento del negozio all’export.",
+    lead: "Cerca un ordine, copia i dati di fatturazione dell’acquirente o esporta più ordini insieme.",
     premium: "Pro",
     showcase: [
       {
         shot: "scheda",
         title: "Codice Fiscale e Partita IVA",
-        body: "FiscalBay mostra il Codice Fiscale indicato dall’acquirente, quando disponibile su eBay, e la Partita IVA se c’è. Lo copi con un clic, senza spazi e in maiuscolo; quando manca, un modello di messaggio ti aiuta a chiederlo.",
+        body: "Puoi copiare il Codice Fiscale fornito da eBay in maiuscolo e senza spazi. Se manca, trovi un messaggio da inviare all’acquirente. La scheda mostra anche la Partita IVA, se disponibile.",
         premium: false,
         guide: {
           label: "FiscalBay, Console venditori eBay e Ready Pro a confronto",
@@ -434,7 +434,7 @@ const en: SitePagesCopy = {
     description:
       "Get and manage the tax code (Codice Fiscale) of your eBay orders, when eBay provides it, with automatic sync, export and notifications.",
     hero: "FiscalBay: find and manage your eBay buyers’ tax code (Codice Fiscale).",
-    body: "Connect your eBay store and FiscalBay shows the buyer’s tax code (Codice Fiscale), when eBay provides it, ready to copy and export. The VAT number (Partita IVA) too, when there is one.",
+    body: "Connect your store to copy or export the tax code (Codice Fiscale) and VAT number (Partita IVA) that eBay provides for each order.",
     howItWorks: "How it works",
     demo: "See the demo",
     trust: ["Official eBay APIs", "Secure payments handled by Stripe", "No card to get started"],
@@ -442,7 +442,7 @@ const en: SitePagesCopy = {
       { title: "Connect eBay", body: "Sign in to eBay and allow FiscalBay to read your orders." },
       {
         title: "FiscalBay reads your orders",
-        body: "It imports your recent orders, then reads new ones on its own and finds the tax code, when eBay provides it.",
+        body: "It imports recent and new orders, including the tax code if eBay provides it.",
       },
       {
         title: "Browse, copy and export",
@@ -454,13 +454,13 @@ const en: SitePagesCopy = {
       {
         shot: "scheda",
         title: "The tax code on the order card",
-        body: "Every order shows the buyer, billing address and tax code, when eBay provides it, ready to copy in one click. The VAT number too, when there is one.",
+        body: "Open an order to see the billing details received from eBay and copy the buyer’s tax code or VAT number.",
         premium: false,
       },
       {
         shot: "telegram",
-        title: "Every new order on Telegram",
-        body: "The bot writes to you as soon as an order arrives, with the tax code to copy straight from the message.",
+        title: "Order notifications on Telegram",
+        body: "Choose which orders to receive on Telegram. If eBay provides the tax code, you can copy it from the message.",
         premium: true,
       },
       {
@@ -508,13 +508,13 @@ const en: SitePagesCopy = {
     metaTitle: "eBay buyers’ tax code and VAT number",
     description:
       "Tax code (Codice Fiscale) and VAT number from your eBay orders, automatic sync, search, CSV and XLSX export, Telegram alerts and multiple stores.",
-    lead: "The tax code (Codice Fiscale) of your eBay orders at hand, from connecting your store to exporting.",
+    lead: "Find an order, copy the buyer’s billing details or export several orders at once.",
     premium: "Pro",
     showcase: [
       {
         shot: "scheda",
         title: "Tax code and VAT number",
-        body: "FiscalBay shows the tax code (Codice Fiscale) the buyer entered, when eBay provides it, and the VAT number (Partita IVA) when there is one. Copy it in one click, without spaces and in capitals; when it is missing, a message template helps you ask for it.",
+        body: "Copy the tax code (Codice Fiscale) provided by eBay in uppercase without spaces. If it’s missing, use the message template to ask the buyer for it. The order also shows the VAT number (Partita IVA) if available.",
         premium: false,
         guide: {
           label: "FiscalBay, eBay Seller Hub and Ready Pro compared",

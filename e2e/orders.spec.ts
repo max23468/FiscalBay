@@ -997,7 +997,10 @@ for (const language of ["it", "en"] as const) {
         [
           "Ricci",
           "25-30491-88120",
-          t("Ultima lettura da eBay non riuscita", "The latest read from eBay failed"),
+          t(
+            "Vedi l’ultimo valore ricevuto da eBay",
+            "You’re seeing the last value received from eBay",
+          ),
         ],
         [
           "Colombo",
