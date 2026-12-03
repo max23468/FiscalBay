@@ -14,7 +14,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-
   merge-after-ci:
     name: Merge after CI
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.actor.login == 'dependabot[bot]'
