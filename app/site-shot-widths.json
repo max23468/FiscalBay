@@ -1,0 +1,11 @@
+{
+  "ordini": { "scale": 1, "widths": [640, 672, 960] },
+  "ordini-mobile": { "scale": 2, "widths": [400] },
+  "scheda": { "scale": 2, "widths": [672] },
+  "scheda-mobile": { "scale": 2, "widths": [400] },
+  "negozi": { "scale": 2, "widths": [672, 1344] },
+  "negozi-mobile": { "scale": 2, "widths": [400] },
+  "telegram": { "scale": 2, "widths": [400, 448] },
+  "esportazione": { "scale": 2, "widths": [672, 1344] },
+  "esportazione-mobile": { "scale": 2, "widths": [400] }
+}

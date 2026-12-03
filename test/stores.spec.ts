@@ -98,6 +98,7 @@ it.each([
 );
 
 it("avvisa prima della scadenza del consenso e, dopo, per al massimo trenta giorni", async () => {
+  vi.setSystemTime(new Date(now));
   const seller = await linkedSeller("avvisi@example.invalid");
   const at = new Date("2027-01-01T00:00:00.000Z");
   const setExpiry = (value: Date) =>
