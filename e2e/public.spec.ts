@@ -283,14 +283,18 @@ test("le pagine del sito mostrano le schermate reali nel tema e nella lingua del
     await card.scrollIntoViewIfNeeded();
     await expect
       .poll(() => card.evaluate((image: HTMLImageElement) => image.currentSrc))
-      .toMatch(new RegExp(`/site/scheda-en-${scheme}\\.webp\\?v=\\w+$`, "u"));
-    // Sotto i 640 px la home usa la schermata degli Ordini per smartphone.
-    await page.setViewportSize({ width: 390, height: 844 });
+      .toMatch(new RegExp(`/site/scheda-en-${scheme}-672\\.webp\\?v=\\w+$`, "u"));
     await page.goto("/");
     const hero = page.getByRole("img", { name: /Elenco Ordini/u });
     await expect
       .poll(() => hero.evaluate((image: HTMLImageElement) => image.currentSrc))
+      .toMatch(new RegExp(`/site/ordini-it-${scheme}-672\\.(?:avif|webp)\\?v=\\w+$`, "u"));
+    // Sotto i 640 px la home usa la schermata degli Ordini per smartphone.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await expect
+      .poll(() => hero.evaluate((image: HTMLImageElement) => image.currentSrc))
       // L'immagine del primo schermo arriva in AVIF, con il WebP per i browser che non lo leggono.
-      .toMatch(new RegExp(`/site/ordini-mobile-it-${scheme}\\.(?:avif|webp)\\?v=\\w+$`, "u"));
+      .toMatch(new RegExp(`/site/ordini-mobile-it-${scheme}-400\\.(?:avif|webp)\\?v=\\w+$`, "u"));
   }
 });

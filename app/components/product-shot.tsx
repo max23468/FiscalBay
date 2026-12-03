@@ -2,18 +2,17 @@ import { cn } from "cn";
 import { Fragment } from "react";
 
 import type { Language } from "../i18n";
+import responsiveWidths from "../site-shot-widths.json";
 import { shots, shotSource as source, type AnyShot } from "../site-shots";
 
 export type ShotName = Exclude<AnyShot, `${string}-mobile`>;
 
-/** Larghezze ridotte della schermata del primo schermo, oltre all'originale. */
-const priorityWidths = [640, 960] as const;
-
-/**
- * Larghezza mostrata della schermata del primo schermo: tutta la colonna fino a 1024 px, poi sette
- * dodicesimi della colonna di 72 rem.
- */
-const prioritySizes = "(max-width: 1023px) calc(100vw - 2rem), 42rem";
+const prioritySizes =
+  "(width < 40rem) min(24rem, calc(100vw - 2rem)), (width < 64rem) calc(100vw - 2rem), calc((min(72rem, 100vw - 2rem) - 2.5rem) * 7 / 12)";
+const rowSizes =
+  "(width < 48rem) calc(100vw - 2rem), calc((min(72rem, 100vw - 2rem) - 3rem) * 3 / 5)";
+const telegramSizes =
+  "(width < 48rem) min(28rem, calc(100vw - 2rem)), min(28rem, calc((min(72rem, 100vw - 2rem) - 3rem) * 3 / 5))";
 
 /** Varianti per larghezza della schermata grande, con l'originale alla sua larghezza. */
 const sourceSet = (
@@ -21,20 +20,24 @@ const sourceSet = (
   language: Language,
   scheme: "light" | "dark",
   format: "webp" | "avif",
-  width: number,
-) =>
-  [
-    ...priorityWidths.map((size) => `${source(name, language, scheme, format, size)} ${size}w`),
-    `${source(name, language, scheme, format)} ${width}w`,
+) => {
+  const responsive = responsiveWidths[name as keyof typeof responsiveWidths];
+  const original = source(name, language, scheme, format);
+  if (!responsive) return original;
+  return [
+    ...responsive.widths.map(
+      (width) => `${source(name, language, scheme, format, width)} ${width}w`,
+    ),
+    `${original} ${shots[name][language].width * responsive.scale}w`,
   ].join(", ");
+};
 
 /**
  * Schermata reale dell'app presa dall'anteprima con i dati di esempio
  * (`scripts/site-screenshots.mjs`), nel tema del sistema. Sotto i 640 px usa la variante per
  * smartphone, se esiste, perché una schermata larga rimpicciolita sarebbe illeggibile; le
  * dimensioni riservano lo spazio. L'immagine del primo schermo arriva per prima, in AVIF con il
- * WebP per i browser che non lo leggono, e alla larghezza adatta allo schermo fra 640, 960 px e
- * l'originale.
+ * WebP per i browser che non lo leggono.
  */
 export function ProductShot({
   name,
@@ -42,6 +45,7 @@ export function ProductShot({
   alt,
   priority = false,
   eager = priority,
+  sizes = priority ? prioritySizes : "min(72rem, calc(100vw - 2rem))",
   className,
 }: {
   name: ShotName;
@@ -49,8 +53,9 @@ export function ProductShot({
   alt: string;
   /** Immagine nel primo schermo: caricata subito e con priorità alta. */
   priority?: boolean;
-  /** Caricata subito e con priorità alta, senza le varianti AVIF e per larghezza di `priority`. */
+  /** Caricata subito e con priorità alta. */
   eager?: boolean;
+  sizes?: string;
   className?: string;
 }) {
   const size = shots[name][language];
@@ -65,14 +70,16 @@ export function ProductShot({
             <>
               <source
                 media="(max-width: 639px) and (prefers-color-scheme: dark)"
-                srcSet={source(phone, language, "dark", format)}
+                srcSet={sourceSet(phone, language, "dark", format)}
+                sizes={sizes}
                 type={`image/${format}`}
                 width={small.width}
                 height={small.height}
               />
               <source
                 media="(max-width: 639px)"
-                srcSet={source(phone, language, "light", format)}
+                srcSet={sourceSet(phone, language, "light", format)}
+                sizes={sizes}
                 type={`image/${format}`}
                 width={small.width}
                 height={small.height}
@@ -81,18 +88,14 @@ export function ProductShot({
           ) : null}
           <source
             media="(prefers-color-scheme: dark)"
-            srcSet={
-              priority
-                ? sourceSet(name, language, "dark", format, size.width)
-                : source(name, language, "dark", format)
-            }
-            sizes={priority ? prioritySizes : undefined}
+            srcSet={sourceSet(name, language, "dark", format)}
+            sizes={sizes}
             type={`image/${format}`}
           />
           {priority ? (
             <source
-              srcSet={sourceSet(name, language, "light", format, size.width)}
-              sizes={prioritySizes}
+              srcSet={sourceSet(name, language, "light", format)}
+              sizes={sizes}
               type={`image/${format}`}
             />
           ) : null}
@@ -100,6 +103,8 @@ export function ProductShot({
       ))}
       <img
         src={source(name, language, "light")}
+        srcSet={sourceSet(name, language, "light", "webp")}
+        sizes={sizes}
         alt={alt}
         width={size.width}
         height={size.height}
@@ -179,6 +184,7 @@ export function ShotRow({
         language={language}
         alt={alt}
         eager={eager}
+        sizes={shot === "telegram" ? telegramSizes : rowSizes}
         className={cn(shot === "telegram" && "mx-auto max-w-md")}
       />
     </section>

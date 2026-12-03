@@ -5,8 +5,8 @@
  * inglese e nei temi chiaro e scuro. Il messaggio Telegram, che l'app non mostra, è ricostruito con
  * il formato di `orderMessage` sul tema di Telegram. Scrive i WebP in `public/site/` e le
  * dimensioni in `app/site-shots.json`, letto dalle pagine per riservare lo spazio. L'immagine del
- * primo schermo della home ha anche la versione AVIF e le larghezze di 640 e 960 px, convertite dal
- * WebP con ImageMagick (`brew install imagemagick`): Chromium non codifica AVIF.
+ * primo schermo della home ha anche la versione AVIF. Le larghezze si ricavano dal WebP con
+ * ImageMagick (`brew install imagemagick`): Chromium non codifica AVIF.
  *
  * Da rieseguire quando cambiano le schermate mostrate dal sito, su una preview locale della build:
  * pnpm build && E2E_PORT=5300 node scripts/local-preview.mjs node node_modules/vite/bin/vite.js
@@ -14,7 +14,8 @@
  * site:screenshots Senza un indirizzo come argomento vale l'origine della preview locale di
  * `e2e/local-account.ts`: `E2E_PORT`, la porta fissa in CI o quella del worktree. Ogni schermata
  * porta nell'indirizzo una versione ricavata dai suoi file, così il browser la conserva a lungo:
- * dopo una modifica a mano dei file, `node scripts/site-screenshots.mjs --versions`.
+ * `pnpm site:screenshots --resize` rigenera le larghezze dagli originali esistenti. Dopo una
+ * modifica a mano dei file, `node scripts/site-screenshots.mjs --versions`.
  *
  * Con `--store [origine]` scrive invece le schermate PNG della scheda del Microsoft Store in
  * `build/microsoft-store/`, fuori dal repository, e l'icona da 300 px della scheda in
@@ -28,6 +29,7 @@ import path from "node:path";
 
 import { chromium } from "@playwright/test";
 
+import responsiveWidths from "../app/site-shot-widths.json" with { type: "json" };
 import { localOrigin } from "../e2e/local-account.ts";
 
 const base = process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? localOrigin;
@@ -397,9 +399,31 @@ const versionedShots = (sizes) =>
     ]),
   );
 
-// Con `--versions` ricalcola le sole versioni, senza browser né nuove schermate.
-if (process.argv[2] === "--versions") {
+/** Produce le varianti anche quando le schermate originali non cambiano. */
+const resizeShot = (name, language, scheme, avif) => {
+  const file = path.join(output, `${name}-${language}-${scheme}.webp`);
+  const convert = (format, quality, width) =>
+    execFileSync("magick", [
+      file,
+      ...(width ? ["-resize", `${width}x`] : []),
+      "-quality",
+      String(quality),
+      file.replace(/\.webp$/u, `${width ? `-${width}` : ""}.${format}`),
+    ]);
+  if (avif) convert("avif", 60);
+  for (const width of responsiveWidths[name]?.widths ?? []) {
+    convert("webp", 86, width);
+    if (avif) convert("avif", 60, width);
+  }
+};
+
+if (["--versions", "--resize"].includes(process.argv[2])) {
   const saved = JSON.parse(readFileSync("app/site-shots.json", "utf8"));
+  if (process.argv[2] === "--resize")
+    for (const name of Object.keys(responsiveWidths))
+      for (const language of languages)
+        for (const scheme of schemes)
+          resizeShot(name, language, scheme, name === "ordini" || name === "ordini-mobile");
   writeFileSync("app/site-shots.json", `${JSON.stringify(versionedShots(saved), null, 2)}\n`);
   process.exit(0);
 }
@@ -480,23 +504,7 @@ const write = async (name, language, scheme, image, scale, avif = false) => {
   const file = `${name}-${language}-${scheme}.webp`;
   const bytes = Buffer.from(image.data, "base64");
   writeFileSync(path.join(output, file), bytes);
-  if (avif) {
-    const convert = (target, quality, width) =>
-      execFileSync("magick", [
-        path.join(output, file),
-        ...(width ? ["-resize", `${width}x`] : []),
-        "-quality",
-        String(quality),
-        path.join(output, file.replace(/\.webp$/u, target)),
-      ]);
-    convert(".avif", 60);
-    // Le larghezze ridotte servono alla sola schermata grande: quella per smartphone è già piccola.
-    if (!name.endsWith("-mobile"))
-      for (const width of [640, 960]) {
-        convert(`-${width}.webp`, 86, width);
-        convert(`-${width}.avif`, 60, width);
-      }
-  }
+  resizeShot(name, language, scheme, avif);
   // Dimensioni CSS della variante chiara: il tema scuro ha la stessa impaginazione.
   if (scheme === "light") {
     sizes[name] ??= {};
