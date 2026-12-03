@@ -1153,19 +1153,19 @@ export const it = {
   /** Pagina di accesso e registrazione. */
   access: {
     description: "Ordini eBay disponibili in FiscalBay",
-    headline: "Il Codice Fiscale dei tuoi ordini eBay, in un posto solo.",
+    headline: "Trova il Codice Fiscale dell’acquirente nei tuoi ordini eBay.",
     features: [
       {
         title: "Tutti gli ordini insieme",
-        body: "Gli ordini dei tuoi negozi eBay in un unico elenco, aggiornato e facile da cercare.",
+        body: "Cerca per numero d’ordine, nome dell’acquirente, articolo o SKU.",
       },
       {
         title: "Pronto da copiare",
-        body: "Trovi il Codice Fiscale riportato da eBay, o la Partita IVA se c’è solo quella, pronto da incollare dove ti serve.",
+        body: "Dalla scheda dell’ordine puoi copiare il Codice Fiscale fornito da eBay o la Partita IVA, se è l’unico codice presente.",
       },
       {
-        title: "Collegamento in pochi passaggi",
-        body: "Colleghi il negozio accedendo a eBay e gli ordini iniziano ad arrivare.",
+        title: "Collega il negozio eBay",
+        body: "Accedi su eBay e autorizza FiscalBay a leggere i tuoi ordini.",
       },
     ],
     choose: "Accedi o crea un account",

@@ -245,14 +245,14 @@ export const guides: Record<
           {
             title: "Prima controlla l’ordine",
             body: [
-              "Molti acquirenti il Codice Fiscale lo inseriscono già al pagamento, ma eBay non lo mostra nella pagina dell’ordine. Prima di scrivere, verifica che manchi davvero.",
+              "L’acquirente potrebbe aver già inserito il Codice Fiscale al pagamento. Prima di scrivergli, controlla i dati di fatturazione dell’ordine in FiscalBay.",
             ],
           },
           {
             title: "Cosa scrivere",
             body: [
               "Usa i messaggi di eBay, così l’acquirente vede subito a quale acquisto ti riferisci e chi sei. Metti il numero dell’ordine e spiega che il dato ti serve per la fattura.",
-              "Chiedi solo il Codice Fiscale, oppure Partita IVA e ragione sociale se compra per un’azienda. Più la richiesta è precisa, meno sembra una truffa.",
+              "A un privato chiedi il Codice Fiscale. Se l’acquisto è per un’azienda, chiedi Partita IVA e ragione sociale.",
             ],
           },
           {
@@ -444,7 +444,7 @@ export const guides: Record<
         solution: {
           body: [
             "FiscalBay mostra la Partita IVA nella scheda dell’ordine, accanto al Codice Fiscale o al suo posto, e la copi con un clic.",
-            "Nell’export degli ordini ha la sua colonna, quindi arriva al software di fatturazione insieme al resto.",
+            "Nel file degli ordini trovi la Partita IVA in una colonna dedicata.",
           ],
           shot: "esportazione",
           caption: "La Partita IVA nell’export degli ordini",
@@ -480,7 +480,7 @@ export const guides: Record<
             ],
           },
           {
-            title: "Come passare da ProBay a FiscalBay in due mosse",
+            title: "Come passare da ProBay a FiscalBay",
             body: [
               "Crei un account gratis, senza carta, e colleghi il tuo negozio eBay. Da lì i nuovi ordini arrivano da soli, senza importare niente.",
               "FiscalBay legge soltanto gli ordini: il tuo negozio resta esattamente com’è.",
@@ -772,14 +772,14 @@ export const guides: Record<
           {
             title: "Check the order first",
             body: [
-              "Many buyers already enter their tax code at checkout, but eBay does not show it on the order page. Before you write, make sure it is really missing.",
+              "Even if the eBay order page doesn’t show a tax code, the buyer may have entered it at checkout. In FiscalBay, check the billing details on the order.",
             ],
           },
           {
             title: "What to write",
             body: [
               "Use eBay messages, so the buyer sees at once which purchase you mean and who you are. Include the order number and explain that you need the data for the invoice.",
-              "Ask only for the tax code, or for the VAT number (Partita IVA) and company name if they buy for a business. The more precise the request, the less it looks like a scam.",
+              "Ask an individual buyer for their tax code. For a business purchase, ask for the VAT number (Partita IVA) and company name.",
             ],
           },
           {
@@ -975,7 +975,7 @@ export const guides: Record<
         solution: {
           body: [
             "FiscalBay shows the VAT number on the order card, next to the tax code or in its place, and you copy it in one click.",
-            "In the order export it has its own column, so it reaches your invoicing software with everything else.",
+            "The order export has a separate column for the VAT number.",
           ],
           shot: "esportazione",
           caption: "The VAT number in the order export",
@@ -1011,7 +1011,7 @@ export const guides: Record<
             ],
           },
           {
-            title: "How to switch from ProBay to FiscalBay in two steps",
+            title: "How to switch from ProBay to FiscalBay",
             body: [
               "Create a free account, with no card, and connect your eBay store. From then on new orders arrive by themselves, with nothing to import.",
               "FiscalBay only reads your orders: your store stays exactly as it is.",

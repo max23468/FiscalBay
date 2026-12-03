@@ -128,13 +128,13 @@ const it = {
       {
         shot: "ordini",
         title: "Ordini in un solo elenco",
-        body: "Gli ordini dei tuoi negozi insieme, con ricerca per ordine, acquirente, articolo, SKU o Codice Fiscale e filtri per negozio, periodo, pagamento, spedizione e stato del Codice Fiscale.",
+        body: "Cerca per numero d’ordine, acquirente, articolo, SKU o Codice Fiscale. Puoi filtrare per negozio, periodo, pagamento, spedizione e stato del Codice Fiscale.",
         premium: false,
       },
       {
         shot: "esportazione",
         title: "Export CSV e XLSX",
-        body: "Esporti gli ordini in CSV, una riga per ordine o per articolo, pronti per il gestionale o il software di fatturazione. Con Pro anche in XLSX, con le colonne che scegli e le configurazioni salvate.",
+        body: "Scegli una riga per ordine o per articolo e scarica il CSV per il tuo gestionale. Con Pro puoi esportare anche in XLSX, scegliere le colonne e salvare la configurazione.",
         premium: false,
         guide: { label: "Guida all’esportazione", path: exportGuidePath },
       },
@@ -524,13 +524,13 @@ const en: SitePagesCopy = {
       {
         shot: "ordini",
         title: "All orders in one list",
-        body: "Orders from all your stores together, with search by order, buyer, item, SKU or tax code and filters by store, period, payment, shipping and tax code status.",
+        body: "Search by order number, buyer, item, SKU or tax code. Filter by store, date range, payment, shipping or tax code status.",
         premium: false,
       },
       {
         shot: "esportazione",
         title: "CSV and XLSX export",
-        body: "Export your orders as CSV, one row per order or per item, ready for your management or invoicing software. With Pro as XLSX too, with the columns you choose and saved configurations.",
+        body: "Choose one row per order or per item and download the CSV for your invoicing software. With Pro you can also export to XLSX, choose your columns and save your settings.",
         premium: false,
         guide: { label: "Export guide", path: exportGuidePath },
       },

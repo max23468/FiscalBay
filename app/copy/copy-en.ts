@@ -1120,19 +1120,19 @@ export const en: AppCopy = {
   },
   access: {
     description: "eBay orders available in FiscalBay",
-    headline: "The tax code (Codice Fiscale) of your eBay orders, in one place.",
+    headline: "Find the buyer’s tax code (Codice Fiscale) in your eBay orders.",
     features: [
       {
         title: "All your orders together",
-        body: "Orders from your eBay stores in one list, up to date and easy to search.",
+        body: "Search by order number, buyer name, item or SKU.",
       },
       {
         title: "Ready to copy",
-        body: "You find the tax code provided by eBay, or the VAT number (Partita IVA) if that is all it has, ready to paste wherever you need it.",
+        body: "Open the order to copy the tax code provided by eBay, or the VAT number (Partita IVA) if that’s the only code listed.",
       },
       {
-        title: "Connect in a few steps",
-        body: "You connect a store by signing in to eBay, and orders start coming in.",
+        title: "Connect your eBay store",
+        body: "Sign in on eBay and allow FiscalBay to read your orders.",
       },
     ],
     choose: "Sign in or create an account",
