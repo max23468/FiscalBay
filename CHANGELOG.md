@@ -19,6 +19,7 @@ Modifiche rilevanti di FiscalBay 2.x. Le versioni `rc` sono release candidate in
 ### Altre modifiche
 
 - Home e FAQ chiariscono i formati di esportazione e come importare un CSV in Excel. La pagina Sicurezza è più concisa.
+- Il sito scarica schermate del prodotto più leggere quando la larghezza e la densità dello schermo lo permettono.
 
 ## [2.1.1] - 2026-12-01
 
