@@ -131,7 +131,7 @@ test("dalla Guida la demo mostra gli Ordini di esempio e porta la provenienza al
   // Arrivo da un link pubblicato con l'etichetta: la prima pagina è la Guida.
   const signUp = `/accesso?registrati&via=${encodeURIComponent(`github:${guide}`)}`;
   await page.goto(`${guide}?via=github`);
-  const invite = page.getByRole("region", { name: "Prova a cercare un Codice Fiscale" });
+  const invite = page.getByRole("region", { name: "Il Codice Fiscale accanto a ogni ordine" });
   await expect(invite.getByRole("link", { name: "Inizia gratis" })).toHaveAttribute("href", signUp);
   await invite.getByRole("link", { name: "Guarda la demo" }).click();
   // La provenienza esce dalla barra dell'indirizzo e resta a `Inizia gratis`.

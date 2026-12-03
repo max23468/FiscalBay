@@ -57,8 +57,8 @@ const it = {
       },
       {
         shot: "telegram",
-        title: "Notifiche degli ordini su Telegram",
-        body: "Scegli quali ordini ricevere su Telegram. Se eBay fornisce il Codice Fiscale, puoi copiarlo dal messaggio.",
+        title: "Ogni nuovo ordine su Telegram",
+        body: "Il bot ti scrive appena arriva un ordine, con il Codice Fiscale da copiare direttamente dal messaggio.",
         premium: true,
       },
       {
@@ -459,8 +459,8 @@ const en: SitePagesCopy = {
       },
       {
         shot: "telegram",
-        title: "Order notifications on Telegram",
-        body: "Choose which orders to receive on Telegram. If eBay provides the tax code, you can copy it from the message.",
+        title: "Every new order on Telegram",
+        body: "The bot writes to you as soon as an order arrives, with the tax code to copy straight from the message.",
         premium: true,
       },
       {
