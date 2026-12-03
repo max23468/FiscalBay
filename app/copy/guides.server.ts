@@ -133,7 +133,7 @@ export const guides: Record<
         nav: "Dove trovare il Codice Fiscale",
         description:
           "Il Codice Fiscale dell’acquirente non si vede nell’ordine eBay né nel report di Seller Hub. Dove si trova davvero e come averlo per ogni vendita.",
-        lead: "Per trovare il Codice Fiscale di un acquirente, collega il tuo negozio eBay a FiscalBay e cerca il numero dell’ordine. Nella scheda puoi copiare il codice che eBay ha ricevuto al pagamento e rende disponibile al venditore.",
+        lead: "Quando colleghi il tuo negozio eBay a FiscalBay, gli ordini compaiono automaticamente. Accanto a ciascun ordine trovi il Codice Fiscale dell’acquirente, se eBay lo fornisce, e puoi copiarlo.",
         published: "2026-11-03",
         updated: "2026-12-03",
         sources: [
@@ -192,7 +192,7 @@ export const guides: Record<
         nav: "Codice Fiscale non visibile",
         description:
           "L’acquirente dice di aver inserito il Codice Fiscale, ma nell’ordine eBay non c’è. Dove finisce il dato e come leggerlo senza chiederlo di nuovo.",
-        lead: "eBay non mostra il Codice Fiscale nella pagina dell’ordine, anche quando l’acquirente lo inserisce al pagamento. Con FiscalBay puoi collegare il tuo negozio eBay e cercare l’ordine per numero. Se eBay fornisce il codice, lo trovi nella scheda e puoi copiarlo per la fattura.",
+        lead: "eBay non mostra il Codice Fiscale nella pagina dell’ordine, anche quando l’acquirente lo inserisce al pagamento. Una volta collegato il negozio, FiscalBay mostra automaticamente gli ordini con i Codici Fiscali disponibili. Puoi copiare il codice direttamente dall’ordine per usarlo in fattura.",
         published: "2026-11-04",
         updated: "2026-12-03",
         sources: [
@@ -655,7 +655,7 @@ export const guides: Record<
         nav: "Where to find the tax code",
         description:
           "The buyer’s tax code does not show on the eBay order or in the Seller Hub report. Where it really is and how to get it for every sale.",
-        lead: "To find a buyer’s Italian tax code (Codice Fiscale), connect your eBay store to FiscalBay and search by order number. Open the order to copy the code if eBay makes it available to you.",
+        lead: "When you connect your eBay store to FiscalBay, your orders appear automatically. If eBay provides the buyer’s Italian tax code (Codice Fiscale), you can see and copy it next to the order.",
         published: "2026-11-03",
         updated: "2026-12-03",
         sources: [
@@ -716,7 +716,7 @@ export const guides: Record<
         nav: "Tax code not visible",
         description:
           "The buyer says they entered their tax code, but it is not on the eBay order. The data exists: where it goes and how to read it without asking again.",
-        lead: "The eBay order page doesn’t show the buyer’s tax code (Codice Fiscale), even when they enter it at checkout. Connect your eBay store to FiscalBay and search by order number. If eBay provides the code, you can copy it from the order for your invoice.",
+        lead: "The eBay order page doesn’t show the buyer’s tax code (Codice Fiscale), even when they enter it at checkout. Once you connect your store, FiscalBay automatically displays your orders with any tax codes eBay provides. You can copy the code directly from the order for your invoice.",
         published: "2026-11-04",
         updated: "2026-12-03",
         sources: [
