@@ -196,7 +196,6 @@ export async function verifyEbayNotification(
       }
       throw error;
     }
-    missingKeys.delete(cacheId);
     publicKey = {
       key: key.key
         .replace("-----BEGIN PUBLIC KEY-----", "-----BEGIN PUBLIC KEY-----\n")

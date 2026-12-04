@@ -308,7 +308,7 @@ it("autorizza solo email esatte, conserva il login e non rivela gli account fuor
   const errors = vi.spyOn(console, "error").mockImplementation(() => {});
   expect((await signup(environment, email.toUpperCase())).status).toBe(200);
   expect(errors).not.toHaveBeenCalled();
-  // Un elenco misto ignora solo le voci non valide, accetta quelle valide e registra il conteggio.
+  // Un elenco misto ignora solo le voci non valide, accetta quelle valide e registra l'anomalia.
   const mixed = mailEnv(emailSender(), {
     REGISTRATION_MODE: "approval",
     REGISTRATION_ALLOWED_EMAILS: '["non-valida", "misto@example.invalid"]',
@@ -316,6 +316,14 @@ it("autorizza solo email esatte, conserva il login e non rivela gli account fuor
   expect((await signup(mixed, "misto@example.invalid")).status).toBe(200);
   expect(errors).toHaveBeenCalled();
   expect(JSON.parse(String(errors.mock.calls[0]![0]))).toMatchObject({ operation: "sign_in" });
+  // Una stringa JSON (iterabile ma non array) viene rifiutata senza loggare voci non valide.
+  errors.mockClear();
+  const stringConfig = mailEnv(emailSender(), {
+    REGISTRATION_MODE: "approval",
+    REGISTRATION_ALLOWED_EMAILS: '"non-array@example.invalid"',
+  });
+  expect((await signup(stringConfig, "non-array@example.invalid")).status).toBe(403);
+  expect(errors).not.toHaveBeenCalled();
   errors.mockRestore();
   const closed = { ...environment, REGISTRATION_ALLOWED_EMAILS: "[]" };
   for (const address of [email, "approvato+alias@example.invalid", "altro@example.invalid"]) {
@@ -826,7 +834,10 @@ describe("Better Auth su Workers e D1", () => {
         async () => new Response(`${sha1.slice(5)}:42`, { status: 503 }),
       );
       expect((await signUp("hibp-down@example.invalid", password)).ok).toBe(true);
-      expect(JSON.parse(String(errors.mock.calls[0]![0]))).toMatchObject({ operation: "sign_in" });
+      expect(JSON.parse(String(errors.mock.calls[0]![0]))).toMatchObject({
+        operation: "sign_in",
+        status: 503,
+      });
       errors.mockClear();
       range.mockImplementationOnce(async () => {
         throw new Error("network timeout");

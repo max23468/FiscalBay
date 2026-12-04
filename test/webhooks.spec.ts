@@ -1296,6 +1296,7 @@ it("accetta schemaVersion 1.x e rifiuta versioni fuori formato", async () => {
     metadata: { ...notification.metadata, schemaVersion },
   });
   expect((await receive(ebayRequest(withVersion("1.2"))))?.status).toBe(204);
+  expect((await receive(ebayRequest(withVersion("1.12"))))?.status).toBe(204);
   for (const invalid of ["2.0", "x1.0", "1.0x", "1.a", "1."]) {
     expect((await receive(ebayRequest(withVersion(invalid))))?.status).toBe(412);
   }
@@ -1405,12 +1406,28 @@ it("isola le ricerche chiave per origine e memorizza in cache negativa i kid sco
       "orig-other",
     ),
   ).resolves.toMatchObject({ topic: "ORDER_CONFIRMATION" });
-  const defaultSig = ebayRequest(notification, "orig-default-kid").headers.get("x-ebay-signature")!;
+  // L'origine predefinita ("") usa lo stesso bucket dell'argomento vuoto esplicito.
+  const defaultBucketAt = budgetAt + 120_000;
+  for (let i = 0; i < 10; i++) {
+    const sig = ebayRequest(notification, `orig-default-${i}`).headers.get("x-ebay-signature")!;
+    await verifyEbayNotification(body, sig, environment, "production", keyFetcher, defaultBucketAt);
+  }
+  const defaultExtraSig = ebayRequest(notification, "orig-default-extra").headers.get(
+    "x-ebay-signature",
+  )!;
   await expect(
-    verifyEbayNotification(body, defaultSig, environment, "production", keyFetcher, budgetAt),
-  ).resolves.toMatchObject({ topic: "ORDER_CONFIRMATION" });
-  // Oltre 200 chiavi mancanti elimina la più vecchia; oltre 500 origini elimina la più vecchia.
-  const evictAt = budgetAt + 600_000;
+    verifyEbayNotification(
+      body,
+      defaultExtraSig,
+      environment,
+      "production",
+      keyFetcher,
+      defaultBucketAt,
+      "",
+    ),
+  ).rejects.toThrow();
+  // Oltre 200 chiavi mancanti elimina la più vecchia; fino a 200 la prima resta in cache.
+  const evictAt = defaultBucketAt + 600_000;
   const evictFetcher = vi.fn<typeof fetch>(async (input) => {
     if (String(input).endsWith("/oauth2/token")) return Response.json({ access_token: "tok-ev" });
     return new Response(null, { status: 404 });
@@ -1418,7 +1435,7 @@ it("isola le ricerche chiave per origine e memorizza in cache negativa i kid sco
   const firstMissingSig = ebayRequest(notification, "evict-miss-0").headers.get(
     "x-ebay-signature",
   )!;
-  for (let i = 0; i < 201; i++) {
+  for (let i = 0; i < 200; i++) {
     const sig =
       i === 0
         ? firstMissingSig
@@ -1435,6 +1452,32 @@ it("isola le ricerche chiave per origine e memorizza in cache negativa i kid sco
       ),
     ).rejects.toMatchObject({ failure: "header" });
   }
+  const callsAt200 = evictFetcher.mock.calls.length;
+  await expect(
+    verifyEbayNotification(
+      body,
+      firstMissingSig,
+      environment,
+      "production",
+      evictFetcher,
+      evictAt,
+      "evict-orig-check-200",
+    ),
+  ).rejects.toMatchObject({ failure: "header" });
+  expect(evictFetcher).toHaveBeenCalledTimes(callsAt200);
+  // La 201esima chiave mancante fa uscire evict-miss-0 dalla cache negativa.
+  const sig200 = ebayRequest(notification, "evict-miss-200").headers.get("x-ebay-signature")!;
+  await expect(
+    verifyEbayNotification(
+      body,
+      sig200,
+      environment,
+      "production",
+      evictFetcher,
+      evictAt,
+      "evict-orig-200",
+    ),
+  ).rejects.toMatchObject({ failure: "header" });
   const beforeReprobe = evictFetcher.mock.calls.length;
   await expect(
     verifyEbayNotification(
@@ -1448,18 +1491,50 @@ it("isola le ricerche chiave per origine e memorizza in cache negativa i kid sco
     ),
   ).rejects.toMatchObject({ failure: "header" });
   expect(evictFetcher.mock.calls.length).toBeGreaterThan(beforeReprobe);
-  for (let i = 0; i < 501; i++) {
-    const sig = ebayRequest(notification, `evict-ok-${i}`).headers.get("x-ebay-signature")!;
-    await verifyEbayNotification(
+  // Oltre 1000 origini tracciate elimina la più vecchia dal conteggio delle ricerche chiave.
+  const capAt = evictAt + 600_000;
+  const unavailFetcher = vi.fn<typeof fetch>(async (input) => {
+    if (String(input).endsWith("/oauth2/token")) return Response.json({ access_token: "tok-cap" });
+    return new Response(null, { status: 503 });
+  });
+  for (let i = 0; i < 10; i++) {
+    await expect(
+      verifyEbayNotification(
+        body,
+        unavailSig,
+        environment,
+        "production",
+        unavailFetcher,
+        capAt,
+        "cap-orig-0",
+      ),
+    ).rejects.toMatchObject({ failure: "unavailable" });
+  }
+  for (let i = 1; i <= 1000; i++) {
+    await expect(
+      verifyEbayNotification(
+        body,
+        unavailSig,
+        environment,
+        "production",
+        unavailFetcher,
+        capAt,
+        `cap-orig-${i}`,
+      ),
+    ).rejects.toMatchObject({ failure: "unavailable" });
+  }
+  // cap-orig-0 è stato rimosso al superamento di 1000 origini e non riceve più NotificationLimit.
+  await expect(
+    verifyEbayNotification(
       body,
-      sig,
+      unavailSig,
       environment,
       "production",
-      keyFetcher,
-      evictAt + 60_000,
-      `cap-orig-${i}`,
-    );
-  }
+      unavailFetcher,
+      capAt,
+      "cap-orig-0",
+    ),
+  ).rejects.toMatchObject({ failure: "unavailable" });
 });
 
 it("rinnova un token di accesso scaduto prima di leggere un ordine confermato", async () => {
@@ -1482,13 +1557,14 @@ it("rinnova un token di accesso scaduto prima di leggere un ordine confermato", 
     orderId: order.orderId,
     eventAt: now.toISOString(),
   };
-  // Se il rinnovo fallisce con credenziali rifiutate, l'errore risale come credentials.
+  // Se il rinnovo fallisce con credenziali rifiutate, l'errore risale come credentials senza chiamare eBay ordini.
   const failing = vi.fn<typeof fetch>(async () =>
     Response.json({ error: "invalid_grant" }, { status: 400 }),
   );
   await expect(consumeOrderConfirmation(environment, event, failing, now)).rejects.toMatchObject({
     failure: "credentials",
   });
+  expect(failing).toHaveBeenCalledTimes(1);
   // Con il rinnovo riuscito aggiorna il token e acquisisce l'ordine.
   await env.DB.prepare(
     "UPDATE ebay_store_credentials SET rejected_at = NULL, access_expires_at = ? WHERE store_id = 'webhook-store'",

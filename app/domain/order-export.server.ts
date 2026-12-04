@@ -350,7 +350,8 @@ function cellType(column: ExportColumn): XlsxCell["type"] {
     ? "number"
     : column === "date" || column === "checkedAt" || column === "updatedAt"
       ? "date"
-      : "text";
+      : // Stryker disable next-line StringLiteral: xlsxCell tratta qualsiasi tipo diverso da number e date come testo.
+        "text";
 }
 
 /** Larghezza della colonna nel foglio: il nome intero, più spazio per i testi lunghi. */
