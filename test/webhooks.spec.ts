@@ -1557,14 +1557,24 @@ it("rinnova un token di accesso scaduto prima di leggere un ordine confermato", 
     orderId: order.orderId,
     eventAt: now.toISOString(),
   };
-  // Se il rinnovo fallisce con credenziali rifiutate, l'errore risale come credentials senza chiamare eBay ordini.
+  // Se il rinnovo fallisce con credenziali rifiutate, l'errore risale subito come credentials senza rileggere le credenziali né chiamare eBay ordini.
   const failing = vi.fn<typeof fetch>(async () =>
     Response.json({ error: "invalid_grant" }, { status: 400 }),
   );
-  await expect(consumeOrderConfirmation(environment, event, failing, now)).rejects.toMatchObject({
-    failure: "credentials",
-  });
-  expect(failing).toHaveBeenCalledTimes(1);
+  const prepareSpy = vi.spyOn(env.DB, "prepare");
+  try {
+    await expect(consumeOrderConfirmation(environment, event, failing, now)).rejects.toMatchObject({
+      failure: "credentials",
+    });
+    expect(failing).toHaveBeenCalledTimes(1);
+    expect(
+      prepareSpy.mock.calls.some(([sql]) =>
+        sql.includes("SELECT access_token, access_expires_at, granted_at, scopes"),
+      ),
+    ).toBe(false);
+  } finally {
+    prepareSpy.mockRestore();
+  }
   // Con il rinnovo riuscito aggiorna il token e acquisisce l'ordine.
   await env.DB.prepare(
     "UPDATE ebay_store_credentials SET rejected_at = NULL, access_expires_at = ? WHERE store_id = 'webhook-store'",

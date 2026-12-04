@@ -201,7 +201,14 @@ it("con Pro crea l'XLSX con le colonne scelte; nel Free resta il CSV standard", 
   expect(xml).toContain('<t xml:space="preserve">VRDGPP80A01H501X</t>');
   // Un testo che assomiglia a una data (es. numero ordine) resta testo e non diventa una data Excel.
   await env.DB.prepare(
-    "UPDATE orders SET ebay_order_id = '2026-09-12 10:30:00' WHERE id = 'o-a'",
+    `UPDATE orders
+        SET ebay_order_id = '2026-09-12 10:30:00',
+            shipping_minor = 300,
+            marketplace_fee_minor = 150,
+            ebay_tax_minor = 200,
+            refunded_minor = 100,
+            due_seller_minor = 949
+      WHERE id = 'o-a'`,
   ).run();
   const money = await xlsx(
     await request("ordini=o-a", {
@@ -213,10 +220,7 @@ it("con Pro crea l'XLSX con le colonne scelte; nel Free resta il CSV standard", 
   // Gli importi numerici escono come numeri Excel e le date come valori data, non stringhe.
   expect(money.rows[1]?.[0]).toBe("2026-09-12 10:30:00");
   expect(money.rows[1]?.[1]).toBeInstanceOf(Date);
-  expect(money.rows[1]?.[money.rows[1].length - 1]).toBe(12.99);
-  for (const cell of money.rows[1]?.slice(4) ?? []) {
-    if (cell !== undefined && cell !== "") expect(typeof cell).toBe("number");
-  }
+  expect(money.rows[1]?.slice(4)).toEqual([3, 1.5, 2, 1, 6.99, 12.99]);
   expect(money.xml).toContain('t="inlineStr"><is><t xml:space="preserve">2026-09-12 10:30:00</t>');
   await env.DB.prepare("UPDATE orders SET ebay_order_id = 'ebay-a' WHERE id = 'o-a'").run();
   // Con Premium anche il CSV segue le colonne scelte; una scelta non valida non crea il file.
