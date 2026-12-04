@@ -79,7 +79,7 @@ async function isPasswordCompromised(password: string): Promise<boolean> {
       signal: AbortSignal.timeout(hibpTimeoutMs),
     });
     if (!response.ok) {
-      logFailure({ error: new Error(`hibp_http_${response.status}`), operation: "sign_in" });
+      logFailure({ status: response.status, operation: "sign_in" });
       return false;
     }
     const prefix = `${hash.slice(5)}:`;
@@ -145,29 +145,27 @@ const userVerifiedRequests = new WeakSet<Request>();
 function requireRegistrationApproval(env: Env, email: string) {
   if (env.REGISTRATION_MODE === "open") return;
   // Analizza ogni voce singolarmente: un refuso in un indirizzo non annulla l'intero elenco.
-  let emails: string[] | undefined;
+  const normalizedEmail = email.toLowerCase();
+  let allowed = false;
   try {
     const parsed: unknown = JSON.parse(env.REGISTRATION_ALLOWED_EMAILS);
     if (Array.isArray(parsed)) {
       const emailSchema = z.string().trim().pipe(z.email());
-      let invalidCount = 0;
-      emails = [];
+      let hasInvalid = false;
       for (const entry of parsed) {
         const result = emailSchema.safeParse(entry);
-        if (result.success) emails.push(result.data);
-        else invalidCount += 1;
+        if (result.success) {
+          if (result.data.toLowerCase() === normalizedEmail) allowed = true;
+        } else {
+          hasInvalid = true;
+        }
       }
-      if (invalidCount > 0) {
-        logFailure({
-          error: new Error(`registration_allowed_emails_invalid_entries:${invalidCount}`),
-          operation: "sign_in",
-        });
-      }
+      if (hasInvalid) logFailure({ operation: "sign_in" });
     }
   } catch {
     // Non registrare il contenuto della configurazione privata.
   }
-  if (!emails?.some((allowed) => allowed.toLowerCase() === email.toLowerCase())) {
+  if (!allowed) {
     throw new APIError("FORBIDDEN", {
       code: "registration_approval_required",
       message: "Registration requires approval.",

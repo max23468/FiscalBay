@@ -13,6 +13,7 @@ import {
 import { listVisibleOrders, paymentState, shippingState } from "../app/domain/orders.server";
 import { completeRegistration } from "../app/domain/registration.server";
 import { formatDate } from "../app/format";
+import { formatAfterCursor, parseAfterCursor } from "../app/orders/order-criteria";
 import { action as unlockAction, loader as loadHome } from "../app/routes/orders";
 import { action as securityAction } from "../app/routes/settings";
 import { loader as loadAccess } from "../app/routes/sign-in";
@@ -1320,5 +1321,31 @@ describe("percorso ordini", () => {
     expect(
       await env.DB.prepare("SELECT slot, workspace_id, status FROM lifetime_allocations").first(),
     ).toEqual({ slot: 1, workspace_id: null, status: "active" });
+  });
+});
+
+describe("cursore lato server dell'elenco ordini", () => {
+  it("codifica e valida data, separatore e limiti di lunghezza", () => {
+    const iso = "2026-09-01T10:00:00.000Z";
+    const encoded = formatAfterCursor({ createdAt: iso, id: "ord-1" });
+    expect(parseAfterCursor(encoded)).toEqual({ creationTime: iso, id: "ord-1" });
+    expect(parseAfterCursor(null)).toBeNull();
+    expect(parseAfterCursor("")).toBeNull();
+    expect(parseAfterCursor("senza-separatore")).toBeNull();
+    expect(parseAfterCursor("~ord-1")).toBeNull();
+    expect(parseAfterCursor(`${iso}~`)).toBeNull();
+    expect(parseAfterCursor("data-non-valida~ord-1")).toBeNull();
+    expect(parseAfterCursor(`${iso}~${"a".repeat(64)}`)).toEqual({
+      creationTime: iso,
+      id: "a".repeat(64),
+    });
+    expect(parseAfterCursor(`${iso}~${"a".repeat(65)}`)).toBeNull();
+    const longIso = `2026-09-01T10:00:00.${"0".repeat(42)}Z`;
+    expect(`${longIso}~${"b".repeat(64)}`).toHaveLength(128);
+    expect(parseAfterCursor(`${longIso}~${"b".repeat(64)}`)).toEqual({
+      creationTime: longIso,
+      id: "b".repeat(64),
+    });
+    expect(parseAfterCursor(`2026-09-01T10:00:00.${"0".repeat(43)}Z~${"b".repeat(64)}`)).toBeNull();
   });
 });

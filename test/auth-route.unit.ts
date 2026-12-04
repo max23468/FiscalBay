@@ -800,9 +800,9 @@ describe("limiti dei tentativi", () => {
     expect(clientKey("2001:0DB8:0000:0001::1")).toBe("2001:db8:0:1::/64");
     expect(clientKey("2001:db8::")).toBe("2001:db8:0:0::/64");
     expect(clientKey("::")).toBe("0:0:0:0::/64");
-    expect(clientKey("::FFFF:192.0.2.1")).toBe("192.0.2.1");
-    expect(clientKey("x::ffff:192.0.2.1")).toBe("x::ffff:192.0.2.1");
-    expect(clientKey("::ffff:192.0.2.1x")).toBe("::ffff:192.0.2.1x");
+    expect(clientKey("::FFFF:203.10.113.45")).toBe("203.10.113.45");
+    expect(clientKey("x::ffff:203.10.113.45")).toBe("x::ffff:203.10.113.45");
+    expect(clientKey("::ffff:203.10.113.45x")).toBe("::ffff:203.10.113.45x");
     expect(clientKey("2001::db8::1")).toBe("2001::db8::1");
     expect(clientKey("2001:db8:1:2:3:4:5")).toBe("2001:db8:1:2:3:4:5");
     expect(clientKey("2001:db8:1:2:3:4:5:6:7")).toBe("2001:db8:1:2:3:4:5:6:7");

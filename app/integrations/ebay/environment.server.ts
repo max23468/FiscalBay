@@ -128,13 +128,11 @@ export async function applicationToken(
     { ...options, maxBytes: 16_384 },
   );
   const ttlSeconds = Math.max(0, (token.expires_in ?? 7200) - 60);
-  if (ttlSeconds > 0) {
-    if (!bucket) {
-      bucket = new Map();
-      appTokens.set(fetcher, bucket);
-    }
-    bucket.set(key, { value: token.access_token, until: now + ttlSeconds * 1000 });
+  if (!bucket) {
+    bucket = new Map();
+    appTokens.set(fetcher, bucket);
   }
+  bucket.set(key, { value: token.access_token, until: now + ttlSeconds * 1000 });
   return token.access_token;
 }
 
