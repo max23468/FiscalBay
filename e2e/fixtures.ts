@@ -154,6 +154,14 @@ async function networkQuiet(page: Page) {
   }
 }
 
+const escapedLocalOrigin = localOrigin.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+// Le risorse statiche non leggono `cf-connecting-ip`: escluderle dalla route evita decine di
+// round-trip `allHeaders` e `fallback` per ogni pagina sul NetworkProcess di WebKit.
+const localDynamicRoute = new RegExp(
+  `^${escapedLocalOrigin}/(?!(?:assets|images|fonts|icons)/)[^?]*?(?<!\\.(?:js|css|woff2?|svg|png|jpe?g|webp|ico|webmanifest))(?:\\?|$)`,
+  "u",
+);
+
 /**
  * Errori raccolti dalla pagina della prova: `pageErrors` le sole eccezioni non gestite,
  * `browserErrors` anche i messaggi `console.error`. I listener partono solo se la prova li usa.
@@ -178,12 +186,10 @@ export const test = base.extend<{
     // I tentativi voluti non consumano le soglie delle altre prove o dei retry. L'intestazione
     // riguarda soltanto il Worker locale, anche quando la pagina carica servizi esterni.
     if (!process.env.E2E_BASE_URL) {
-      await context.route(
-        (url) => url.origin === localOrigin,
-        async (route) =>
-          route.fallback({
-            headers: localRequestHeaders(context, await route.request().allHeaders()),
-          }),
+      await context.route(localDynamicRoute, async (route) =>
+        route.fallback({
+          headers: localRequestHeaders(context, await route.request().allHeaders()),
+        }),
       );
     }
     watchNetwork(context);
