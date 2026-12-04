@@ -11,6 +11,7 @@ import {
   resumeStalledReceipts,
 } from "../app/domain/webhook-receipts.server";
 import { verifyEbayNotification } from "../app/integrations/ebay/notifications.server";
+import { sealToken } from "../app/integrations/ebay/seller-credentials.server";
 import { receiveWebhook, consumeWebhooks } from "../app/webhooks.server";
 import worker from "../workers/app";
 import { insertStorePause } from "./fixtures/database-fixtures";
@@ -1287,4 +1288,256 @@ it("verifica una consegna di prova eBay reale e la conferma senza effetti", asyn
   expect(send).not.toHaveBeenCalled();
   const { results } = await env.DB.prepare("SELECT id FROM webhook_receipts").all();
   expect(results).toEqual([]);
+});
+
+it("accetta schemaVersion 1.x e rifiuta versioni fuori formato", async () => {
+  const withVersion = (schemaVersion: string) => ({
+    ...notification,
+    metadata: { ...notification.metadata, schemaVersion },
+  });
+  expect((await receive(ebayRequest(withVersion("1.2"))))?.status).toBe(204);
+  for (const invalid of ["2.0", "x1.0", "1.0x", "1.a", "1."]) {
+    expect((await receive(ebayRequest(withVersion(invalid))))?.status).toBe(412);
+  }
+});
+
+it("isola le ricerche chiave per origine e memorizza in cache negativa i kid sconosciuti", async () => {
+  const baseAt = now.getTime() + 40 * 3_600_000;
+  const body = JSON.stringify(notification);
+  let rejectKey = true;
+  const keyFetcher = vi.fn<typeof fetch>(async (input) => {
+    const url = String(input);
+    if (url.endsWith("/oauth2/token")) return Response.json({ access_token: "tok-neg" });
+    if (url.includes("/public_key/unavailable-kid")) return new Response(null, { status: 503 });
+    if (rejectKey && url.includes("/public_key/missing-kid"))
+      return new Response(null, { status: 404 });
+    return Response.json({ key: publicKey });
+  });
+  // Un 404 sulla chiave pubblica risponde 412 (header) e viene messo in cache negativa per 5 min.
+  const missingReq = ebayRequest(notification, "missing-kid");
+  const missingSig = missingReq.headers.get("x-ebay-signature")!;
+  await expect(
+    verifyEbayNotification(
+      body,
+      missingSig,
+      environment,
+      "production",
+      keyFetcher,
+      baseAt,
+      "orig-a",
+    ),
+  ).rejects.toMatchObject({ failure: "header" });
+  const callsAfterFirst = keyFetcher.mock.calls.length;
+  // Prima dei 5 minuti (299_999ms) rifiuta senza chiamare eBay.
+  await expect(
+    verifyEbayNotification(
+      body,
+      missingSig,
+      environment,
+      "production",
+      keyFetcher,
+      baseAt + 299_999,
+      "orig-a",
+    ),
+  ).rejects.toMatchObject({ failure: "header" });
+  expect(keyFetcher).toHaveBeenCalledTimes(callsAfterFirst);
+  // Allo scadere dei 5 minuti (300_000ms) ritenta, riesce e rimuove dalla cache negativa.
+  rejectKey = false;
+  await expect(
+    verifyEbayNotification(
+      body,
+      missingSig,
+      environment,
+      "production",
+      keyFetcher,
+      baseAt + 300_000,
+      "orig-a",
+    ),
+  ).resolves.toMatchObject({ topic: "ORDER_CONFIRMATION" });
+  // Un 503 resta UpstreamError unavailable senza entrare in cache negativa.
+  const unavailSig = ebayRequest(notification, "unavailable-kid").headers.get("x-ebay-signature")!;
+  await expect(
+    verifyEbayNotification(
+      body,
+      unavailSig,
+      environment,
+      "production",
+      keyFetcher,
+      baseAt + 360_000,
+      "orig-b",
+    ),
+  ).rejects.toMatchObject({ failure: "unavailable" });
+  // Il budget di 10 ricerche/minuto è separato per origine IP (e distinto dal default "").
+  const budgetAt = baseAt + 500_000;
+  for (let i = 0; i < 10; i++) {
+    const sig = ebayRequest(notification, `orig-limit-${i}`).headers.get("x-ebay-signature")!;
+    await verifyEbayNotification(
+      body,
+      sig,
+      environment,
+      "production",
+      keyFetcher,
+      budgetAt,
+      "orig-full",
+    );
+  }
+  const extraSig = ebayRequest(notification, "orig-limit-extra").headers.get("x-ebay-signature")!;
+  await expect(
+    verifyEbayNotification(
+      body,
+      extraSig,
+      environment,
+      "production",
+      keyFetcher,
+      budgetAt,
+      "orig-full",
+    ),
+  ).rejects.toThrow();
+  // Un'altra origine (e l'origine predefinita) ha il proprio budget intatto.
+  await expect(
+    verifyEbayNotification(
+      body,
+      extraSig,
+      environment,
+      "production",
+      keyFetcher,
+      budgetAt,
+      "orig-other",
+    ),
+  ).resolves.toMatchObject({ topic: "ORDER_CONFIRMATION" });
+  const defaultSig = ebayRequest(notification, "orig-default-kid").headers.get("x-ebay-signature")!;
+  await expect(
+    verifyEbayNotification(body, defaultSig, environment, "production", keyFetcher, budgetAt),
+  ).resolves.toMatchObject({ topic: "ORDER_CONFIRMATION" });
+  // Oltre 200 chiavi mancanti elimina la più vecchia; oltre 500 origini elimina la più vecchia.
+  const evictAt = budgetAt + 600_000;
+  const evictFetcher = vi.fn<typeof fetch>(async (input) => {
+    if (String(input).endsWith("/oauth2/token")) return Response.json({ access_token: "tok-ev" });
+    return new Response(null, { status: 404 });
+  });
+  const firstMissingSig = ebayRequest(notification, "evict-miss-0").headers.get(
+    "x-ebay-signature",
+  )!;
+  for (let i = 0; i < 201; i++) {
+    const sig =
+      i === 0
+        ? firstMissingSig
+        : ebayRequest(notification, `evict-miss-${i}`).headers.get("x-ebay-signature")!;
+    await expect(
+      verifyEbayNotification(
+        body,
+        sig,
+        environment,
+        "production",
+        evictFetcher,
+        evictAt,
+        `evict-orig-${i}`,
+      ),
+    ).rejects.toMatchObject({ failure: "header" });
+  }
+  const beforeReprobe = evictFetcher.mock.calls.length;
+  await expect(
+    verifyEbayNotification(
+      body,
+      firstMissingSig,
+      environment,
+      "production",
+      evictFetcher,
+      evictAt,
+      "evict-orig-reprobe",
+    ),
+  ).rejects.toMatchObject({ failure: "header" });
+  expect(evictFetcher.mock.calls.length).toBeGreaterThan(beforeReprobe);
+  for (let i = 0; i < 501; i++) {
+    const sig = ebayRequest(notification, `evict-ok-${i}`).headers.get("x-ebay-signature")!;
+    await verifyEbayNotification(
+      body,
+      sig,
+      environment,
+      "production",
+      keyFetcher,
+      evictAt + 60_000,
+      `cap-orig-${i}`,
+    );
+  }
+});
+
+it("rinnova un token di accesso scaduto prima di leggere un ordine confermato", async () => {
+  const expired = new Date(now.getTime() - 1000).toISOString();
+  const sealedRefresh = await sealToken(
+    environment,
+    "webhook-store",
+    "refresh",
+    "refresh-synthetic",
+  );
+  await env.DB.prepare(
+    "UPDATE ebay_store_credentials SET access_expires_at = ?, refresh_token = ? WHERE store_id = 'webhook-store'",
+  )
+    .bind(expired, sealedRefresh)
+    .run();
+  const event = {
+    storeId: "webhook-store",
+    grantedAt,
+    environment: "production" as const,
+    orderId: order.orderId,
+    eventAt: now.toISOString(),
+  };
+  // Se il rinnovo fallisce con credenziali rifiutate, l'errore risale come credentials.
+  const failing = vi.fn<typeof fetch>(async () =>
+    Response.json({ error: "invalid_grant" }, { status: 400 }),
+  );
+  await expect(consumeOrderConfirmation(environment, event, failing, now)).rejects.toMatchObject({
+    failure: "credentials",
+  });
+  // Con il rinnovo riuscito aggiorna il token e acquisisce l'ordine.
+  await env.DB.prepare(
+    "UPDATE ebay_store_credentials SET rejected_at = NULL, access_expires_at = ? WHERE store_id = 'webhook-store'",
+  )
+    .bind(expired)
+    .run();
+  const refreshing = vi.fn<typeof fetch>(async (input, init) => {
+    const url = String(input);
+    if (url.endsWith("/oauth2/token"))
+      return Response.json({
+        access_token: "token-rinnovato",
+        expires_in: 7200,
+        refresh_token: "refresh-rinnovato",
+        refresh_token_expires_in: 47304000,
+      });
+    return fetcher(input, init);
+  });
+  await consumeOrderConfirmation(environment, event, refreshing, now);
+  expect(
+    await env.DB.prepare("SELECT COUNT(*) AS n FROM orders WHERE ebay_order_id = ?")
+      .bind(order.orderId)
+      .first<{ n: number }>(),
+  ).toEqual({ n: 1 });
+  // Se il consenso scompare subito dopo il rinnovo, risponde credentials.
+  await env.DB.prepare(
+    "UPDATE ebay_store_credentials SET access_expires_at = ?, refresh_token = ? WHERE store_id = 'webhook-store'",
+  )
+    .bind(expired, sealedRefresh)
+    .run();
+  const vanished = vi.fn<typeof fetch>(async () => {
+    const response = Response.json({ access_token: "token-2", expires_in: 7200 });
+    return response;
+  });
+  const origPrepare = env.DB.prepare.bind(env.DB);
+  let selectsAfterRefresh = 0;
+  const spy = vi.spyOn(env.DB, "prepare").mockImplementation((sql: string) => {
+    if (sql.includes("SELECT access_token, access_expires_at, granted_at, scopes")) {
+      selectsAfterRefresh += 1;
+      if (selectsAfterRefresh === 1) {
+        return { bind: () => ({ first: async () => null }) } as unknown as D1PreparedStatement;
+      }
+    }
+    return origPrepare(sql);
+  });
+  try {
+    await expect(consumeOrderConfirmation(environment, event, vanished, now)).rejects.toMatchObject(
+      { failure: "credentials" },
+    );
+  } finally {
+    spy.mockRestore();
+  }
 });

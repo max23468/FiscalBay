@@ -1531,5 +1531,14 @@ describe("lettura periodica e richieste manuali", () => {
         errors.mockRestore();
       }
     });
+
+    it("rifiuta la sincronizzazione manuale di un negozio sandbox in ambiente live", async () => {
+      await env.DB.prepare(
+        "UPDATE ebay_stores SET ebay_environment = 'sandbox' WHERE id = 's-a'",
+      ).run();
+      const liveEnv = { ...queueEnv, APP_ORIGIN: "https://fiscalbay.it" } as unknown as Env;
+      expect(await requestStoreSync(liveEnv, "u-a", "s-a", {}, minutes(0))).toBe("invalid");
+      expect(send).not.toHaveBeenCalled();
+    });
   });
 });

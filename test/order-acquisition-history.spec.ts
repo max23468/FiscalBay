@@ -550,9 +550,66 @@ it("limita le immagini per versione e rimanda il dettaglio senza chiamate suffic
     lineItemId: `2000000000${index}`,
     legacyItemId: `21000000000${index}`,
   }));
-  const many = ebay({ orders: [order({ lineItems: listings })] });
+  // Con più di 8 immagini mancanti e almeno una scaricata (anche se una fallisce) il dettaglio
+  // resta rinviato al turno successivo per completare le rimanenti.
+  let seen = 0;
+  const many = ebay({
+    orders: [order({ lineItems: listings })],
+    getItem: () =>
+      new Response(
+        ++seen === 1
+          ? "<GetItemResponse><Ack>Success</Ack><Item><PictureDetails/></Item></GetItemResponse>"
+          : `<GetItemResponse><Ack>Success</Ack><Item><PictureDetails><PictureURL>https://i.ebayimg.com/images/g/item-${seen}.jpg</PictureURL></PictureDetails></Item></GetItemResponse>`,
+        { headers: { "content-type": "text/xml" } },
+      ),
+  });
   await acquire(many);
   expect(calls(many, "GetItem")).toBe(8);
+  expect(
+    await env.DB.prepare("SELECT detail_for, detail_retry_at FROM order_source_refs").first(),
+  ).toEqual({ detail_for: null, detail_retry_at: "2026-09-02T00:00:00.000Z" });
+  // Nel turno successivo scarica le immagini mancanti restanti; se nessuna nuova arriva, chiude.
+  const remainingEmpty = ebay({
+    orders: [order({ lineItems: listings })],
+    getItem: () =>
+      new Response(
+        "<GetItemResponse><Ack>Success</Ack><Item><PictureDetails/></Item></GetItemResponse>",
+        { headers: { "content-type": "text/xml" } },
+      ),
+  });
+  expect(await acquire(remainingEmpty, "2026-09-02T00:01:00.000Z")).toBe("complete");
+  expect(calls(remainingEmpty, "GetItem")).toBe(3);
+  expect(
+    (
+      await env.DB.prepare("SELECT detail_for FROM order_source_refs").first<{
+        detail_for: string | null;
+      }>()
+    )?.detail_for,
+  ).not.toBeNull();
+
+  // Se tutte le 8 chiamate del primo turno non restituiscono immagini, non si entra in un ciclo.
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM orders"),
+    env.DB.prepare("DELETE FROM deleted_order_keys"),
+    env.DB.prepare("DELETE FROM sync_state"),
+  ]);
+  const allMissing = ebay({
+    orders: [order({ lineItems: listings })],
+    getItem: () =>
+      new Response(
+        "<GetItemResponse><Ack>Success</Ack><Item><PictureDetails/></Item></GetItemResponse>",
+        { headers: { "content-type": "text/xml" } },
+      ),
+  });
+  expect(await acquire(allMissing)).toBe("complete");
+  expect(calls(allMissing, "GetItem")).toBe(8);
+  expect(
+    (
+      await env.DB.prepare("SELECT detail_for FROM order_source_refs").first<{
+        detail_for: string | null;
+      }>()
+    )?.detail_for,
+  ).not.toBeNull();
 
   await env.DB.batch([
     env.DB.prepare("DELETE FROM orders"),

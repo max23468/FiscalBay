@@ -11,7 +11,7 @@ import {
   signedOutRedirect,
 } from "../app/auth-route.server";
 import { requestLimitRules } from "../app/request-limits";
-import { limitedHeaders, pageHeaders } from "../app/request-limits.server";
+import { clientKey, limitedHeaders, pageHeaders } from "../app/request-limits.server";
 import { fakeRateLimiters } from "./fixtures/rate-limiter";
 
 const services = vi.hoisted(() => ({
@@ -239,16 +239,21 @@ describe("confine HTTP Auth", () => {
         });
         expect((await handle(url)).status).toBe(403);
       }
-      // Admin senza ancora alcuna passkey può registrare la prima con un accesso recente.
-      if (path !== "update-passkey") {
-        sqlite.exec('DELETE FROM "passkey"');
-        services.session.mockResolvedValue(member({ admin: true }));
-        services.registration.mockResolvedValue({ profile: true, termsAccepted: true });
-        expect((await handle(url)).status).toBe(202);
-      }
+      // Admin senza ancora alcuna passkey può registrare la prima con un accesso recente,
+      // ma non può rinominare una passkey senza sessione confermata.
+      sqlite.exec('DELETE FROM "passkey"');
+      services.session.mockResolvedValue(member({ admin: true }));
+      services.registration.mockResolvedValue({ profile: true, termsAccepted: true });
+      expect((await handle(url)).status).toBe(path === "update-passkey" ? 403 : 202);
+      // Un utente non admin non interroga la tabella passkey.
+      const prepare = vi.spyOn(environment.DB, "prepare");
       services.session.mockResolvedValue(member());
       services.registration.mockResolvedValue({ profile: true, termsAccepted: true });
       expect((await handle(url)).status).toBe(202);
+      expect(prepare.mock.calls.some(([sql]) => String(sql).includes('FROM "passkey"'))).toBe(
+        false,
+      );
+      prepare.mockRestore();
       expect(services.registration).toHaveBeenLastCalledWith(environment.DB, "member");
     },
   );
@@ -790,6 +795,19 @@ describe("limiti dei tentativi", () => {
       "auth/sign-in/email|192.0.2.1",
       "auth/sign-in/email|a:b:c:d:e:f:1:2:3::4",
     ]);
+    // Casi limite diretti di normalizzazione IP.
+    expect(clientKey("  203.0.113.1  ")).toBe("203.0.113.1");
+    expect(clientKey("2001:0DB8:0000:0001::1")).toBe("2001:db8:0:1::/64");
+    expect(clientKey("2001:db8::")).toBe("2001:db8:0:0::/64");
+    expect(clientKey("::")).toBe("0:0:0:0::/64");
+    expect(clientKey("::FFFF:192.0.2.1")).toBe("192.0.2.1");
+    expect(clientKey("x::ffff:192.0.2.1")).toBe("x::ffff:192.0.2.1");
+    expect(clientKey("::ffff:192.0.2.1x")).toBe("::ffff:192.0.2.1x");
+    expect(clientKey("2001::db8::1")).toBe("2001::db8::1");
+    expect(clientKey("2001:db8:1:2:3:4:5")).toBe("2001:db8:1:2:3:4:5");
+    expect(clientKey("2001:db8:1:2:3:4:5:6:7")).toBe("2001:db8:1:2:3:4:5:6:7");
+    expect(clientKey("2001:db8:zzzz::1")).toBe("2001:db8:zzzz::1");
+    expect(clientKey("2001:db8:12345::1")).toBe("2001:db8:12345::1");
   });
 
   it("conserva il percorso quando api/auth non è il prefisso", async () => {
