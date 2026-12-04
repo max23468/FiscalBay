@@ -25,7 +25,7 @@ function wrangler(args) {
     config,
     JSON.stringify({
       name: "fiscalbay-test",
-      compatibility_date: "2026-11-27",
+      compatibility_date: "2026-12-01",
       d1_databases: [
         {
           binding: "DB",

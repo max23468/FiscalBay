@@ -9,11 +9,13 @@ allowBuilds:
 # `exceljs` dichiara `uuid` 8, con vulnerabilità nota; la 11 è compatibile.
 overrides:
   uuid: 11.1.1
-  # typed-rest-client fissa qs 6.15.1; la patch 6.16.1 corregge i DoS noti.
-  "typed-rest-client>qs": 6.16.1
+  # typed-rest-client fissa qs 6.15.1; usare la serie 6 aggiornata per le correzioni dei DoS.
+  "typed-rest-client>qs": 6.17.1
   # eslint, Stryker e ts-morph accettano minimatch 10 o versioni 11 vulnerabili (<= 11.0.7);
-  # 11.0.9 corregge gli avvisi noti e mantiene l'API. Le copie 3 e 5 sono fuori intervallo.
-  "minimatch@>=7 <11.0.8": 11.0.9
+  # La serie 11 aggiornata corregge gli avvisi noti. Le copie 3 e 5 sono fuori intervallo.
+  "minimatch@>=7 <11.0.8": 11.0.10
+  # Il Miniflare incluso in cf fissa ws 8.21.0. Rimuovere quando il pin include la correzione.
+  "miniflare>ws@>=8 <8.23.0": 8.23.1
 # Nessuna attesa dalla pubblicazione: il valore esplicito evita il default di pnpm.
 minimumReleaseAge: 0
 # Rifiuta i pacchetti che perdono firme o provenance rispetto alle versioni precedenti.
