@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { ebayApiUrl, sandboxAvailable } from "../app/integrations/ebay/environment.server";
+import {
+  applicationToken,
+  ebayApiUrl,
+  sandboxAvailable,
+} from "../app/integrations/ebay/environment.server";
 import {
   fulfillmentObservation,
   readFulfillmentOrders,
@@ -910,5 +914,52 @@ describe("sottoscrizione ORDER_CONFIRMATION del venditore", () => {
     expect(await unsubscribeOrderEvents(moved.access, "test")).toBe(false);
     expect(writes(moved.calls)).toEqual([]);
     expect(await unsubscribeOrderEvents(notifications().access, "test")).toBe(false);
+  });
+
+  it("memorizza il token applicazione per configurazione e scope fino a 60s dalla scadenza", async () => {
+    let seq = 0;
+    const fetcher = vi.fn(async () =>
+      Response.json({ access_token: `tok-${++seq}`, expires_in: 120 }),
+    );
+    const start = 1_000_000;
+    expect(await applicationToken(configuration, fetcher, {}, "scope-a", start)).toBe("tok-1");
+    // Prima della soglia (120 - 60 = 60s = 60_000ms) riusa il token in cache.
+    expect(await applicationToken(configuration, fetcher, {}, "scope-a", start + 59_999)).toBe(
+      "tok-1",
+    );
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    // Un altro scope nello stesso fetcher usa una chiave distinta e non cancella la prima.
+    expect(await applicationToken(configuration, fetcher, {}, "scope-b", start + 1_000)).toBe(
+      "tok-2",
+    );
+    expect(await applicationToken(configuration, fetcher, {}, "scope-a", start + 59_999)).toBe(
+      "tok-1",
+    );
+    // Un altro clientId o apiOrigin usa una chiave distinta.
+    expect(
+      await applicationToken(
+        { ...configuration, clientId: "altro" },
+        fetcher,
+        {},
+        "scope-a",
+        start,
+      ),
+    ).toBe("tok-3");
+    // Esattamente alla scadenza (until === now) rinnova il token.
+    expect(await applicationToken(configuration, fetcher, {}, "scope-a", start + 60_000)).toBe(
+      "tok-4",
+    );
+    expect(fetcher).toHaveBeenCalledTimes(4);
+    // Un token con expires_in <= 60s non viene salvato in cache.
+    const shortFetcher = vi.fn(async () =>
+      Response.json({ access_token: `short-${++seq}`, expires_in: 60 }),
+    );
+    expect(await applicationToken(configuration, shortFetcher, {}, "scope-a", start)).toBe(
+      "short-5",
+    );
+    expect(await applicationToken(configuration, shortFetcher, {}, "scope-a", start)).toBe(
+      "short-6",
+    );
+    expect(shortFetcher).toHaveBeenCalledTimes(2);
   });
 });

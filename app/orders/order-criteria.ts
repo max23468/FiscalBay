@@ -75,7 +75,7 @@ export function parseAfterCursor(value: string | null): OrderCriteria["after"] |
   if (separator <= 0 || separator === value.length - 1) return null;
   const creationTime = value.slice(0, separator);
   const id = value.slice(separator + 1);
-  if (!id || id.length > 64 || Number.isNaN(Date.parse(creationTime))) return null;
+  if (id.length > 64 || Number.isNaN(Date.parse(creationTime))) return null;
   return { creationTime, id };
 }
 

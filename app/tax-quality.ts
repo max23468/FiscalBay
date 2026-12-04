@@ -92,8 +92,7 @@ export function taxQuality(
   const value = tax.value.replace(/\s/gu, "").toUpperCase();
   // Anche il CF provvisorio/numerico usa undici cifre; per la Partita IVA italiana accetta
   // l'eventuale prefisso "IT" prima delle undici cifre.
-  const piva =
-    kind === "PIVA" && value.startsWith("IT") && value.length === 13 ? value.slice(2) : value;
+  const piva = kind === "PIVA" && value.startsWith("IT") ? value.slice(2) : value;
   if (kind === "PIVA" || piva.length === 11) {
     if (!/^\d{11}$/u.test(piva) || /^0+$/u.test(piva)) return "format";
     const sum = Array.from(piva.slice(0, 10)).reduce((total, digit, index) => {

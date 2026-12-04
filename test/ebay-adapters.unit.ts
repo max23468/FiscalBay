@@ -107,6 +107,8 @@ describe("qualità formale degli identificativi", () => {
       ["IT12345678903", "valid"],
       ["it01234567897", "valid"],
       ["IT12345678900", "checksum"],
+      ["IT1234567890", "format"],
+      ["FR12345678903", "format"],
       ["12345678900", "checksum"],
       ["123", "format"],
       ["00000000000", "format"],
@@ -134,6 +136,9 @@ describe("qualità formale degli identificativi", () => {
     expect(taxQuality({ type: "PartitaIVA", issuingCountry: "IT", value: "12345678903" }, [])).toBe(
       "valid",
     );
+    expect(
+      taxQuality({ type: "CODICE_FISCALE", issuingCountry: "IT", value: "IT12345678903" }, []),
+    ).toBe("format");
     expect(
       taxComparisonKey({
         type: "CODICE_FISCALE",

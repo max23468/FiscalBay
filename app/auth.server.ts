@@ -83,10 +83,9 @@ async function isPasswordCompromised(password: string): Promise<boolean> {
       return false;
     }
     const prefix = `${hash.slice(5)}:`;
-    for (const line of (await response.text()).split(/\r?\n/u)) {
+    for (const line of (await response.text()).split("\n")) {
       if (!line.toUpperCase().startsWith(prefix)) continue;
-      const count = Number(line.slice(prefix.length));
-      return Number.isSafeInteger(count) && count > 0;
+      return Number(line.slice(prefix.length)) > 0;
     }
     return false;
   } catch (error) {
@@ -104,8 +103,8 @@ function pwnedPasswordPlugin(enabled: boolean): BetterAuthPlugin {
           matcher: (ctx) =>
             enabled && (ctx.path === "/sign-up/email" || ctx.path === "/reset-password"),
           handler: createAuthMiddleware(async (ctx) => {
-            const body = ctx.body as { password?: unknown; newPassword?: unknown } | undefined;
-            const candidate = ctx.path === "/sign-up/email" ? body?.password : body?.newPassword;
+            const body = ctx.body as { password?: unknown; newPassword?: unknown };
+            const candidate = ctx.path === "/sign-up/email" ? body.password : body.newPassword;
             if (
               typeof candidate !== "string"
               || candidate.length < minPasswordLength
@@ -135,7 +134,8 @@ const ebayIdentitySchema = z.object({
 
 /** Domini delle email di cui Google è autorevole oltre ai domini Workspace. */
 export const gmailDomain = "gmail.com";
-const gmailDomains = new Set([gmailDomain, "googlemail.com"]);
+export const googlemailDomain = "googlemail.com";
+const gmailDomains: ReadonlySet<string | undefined> = new Set([gmailDomain, googlemailDomain]);
 
 // Richieste in cui una passkey ha superato la verifica dell'utente sul dispositivo: la
 // sessione creata dalla stessa richiesta lo registra. La richiesta resta in memoria solo
@@ -657,13 +657,11 @@ export function createAuthOptions(env: Env): BetterAuthOptions {
         clientSecret: env.GOOGLE_CLIENT_SECRET,
         // Google è autorevole per Gmail (`gmail.com`, `googlemail.com`) e i domini Workspace (`hd`):
         // per gli altri indirizzi chiediamo la nostra conferma e non colleghiamo per email.
-        mapProfileToUser: (profile) => {
-          const domain = profile.email.toLowerCase().split("@")[1] ?? "";
-          return {
-            emailVerified:
-              profile.email_verified && (gmailDomains.has(domain) || Boolean(profile.hd)),
-          };
-        },
+        mapProfileToUser: (profile) => ({
+          emailVerified:
+            profile.email_verified
+            && (gmailDomains.has(profile.email.toLowerCase().split("@")[1]) || Boolean(profile.hd)),
+        }),
       },
     },
     plugins: authPlugins(env, appOrigin),

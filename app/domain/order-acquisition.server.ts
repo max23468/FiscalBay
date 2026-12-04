@@ -825,8 +825,7 @@ export async function consumeOrderConfirmation(
         granted_at: string;
         scopes: string | null;
       }>();
-    if (!updated || updated.access_expires_at <= now.toISOString())
-      throw new UpstreamError("credentials");
+    if (!updated) throw new UpstreamError("credentials");
     store.access_token = updated.access_token;
     store.access_expires_at = updated.access_expires_at;
     store.scopes = updated.scopes;

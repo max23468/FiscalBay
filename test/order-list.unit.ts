@@ -10,6 +10,7 @@ import {
   exportReturnHref,
   exportScope,
 } from "../app/orders/export-scope";
+import { formatAfterCursor, parseAfterCursor } from "../app/orders/order-criteria";
 
 describe("animazioni della lista ordini", () => {
   it("caricano dopo la pagina anche il riordino delle schede", () => {
@@ -155,5 +156,32 @@ describe("sezione dell'area", () => {
     expect(areaSection("/en/preview/stores")).toBe("negozi");
     expect(areaSection("/app/profilo")).toBe("profilo");
     expect(areaSection("/accesso")).toBe("");
+  });
+});
+
+describe("cursore lato server dell'elenco ordini", () => {
+  it("codifica e valida data, separatore e limiti di lunghezza", () => {
+    const iso = "2026-09-01T10:00:00.000Z";
+    const encoded = formatAfterCursor({ createdAt: iso, id: "ord-1" });
+    expect(parseAfterCursor(encoded)).toEqual({ creationTime: iso, id: "ord-1" });
+    expect(parseAfterCursor(null)).toBeNull();
+    expect(parseAfterCursor("")).toBeNull();
+    expect(parseAfterCursor("senza-separatore")).toBeNull();
+    expect(parseAfterCursor("~ord-1")).toBeNull();
+    expect(parseAfterCursor(`${iso}~`)).toBeNull();
+    expect(parseAfterCursor("data-non-valida~ord-1")).toBeNull();
+    expect(parseAfterCursor(`${iso}~${"a".repeat(64)}`)).toEqual({
+      creationTime: iso,
+      id: "a".repeat(64),
+    });
+    expect(parseAfterCursor(`${iso}~${"a".repeat(65)}`)).toBeNull();
+    // Lunghezza totale massima 128 caratteri; 129 viene rifiutata.
+    const longIso = `2026-09-01T10:00:00.${"0".repeat(42)}Z`;
+    expect(`${longIso}~${"b".repeat(64)}`).toHaveLength(128);
+    expect(parseAfterCursor(`${longIso}~${"b".repeat(64)}`)).toEqual({
+      creationTime: longIso,
+      id: "b".repeat(64),
+    });
+    expect(parseAfterCursor(`2026-09-01T10:00:00.${"0".repeat(43)}Z~${"b".repeat(64)}`)).toBeNull();
   });
 });

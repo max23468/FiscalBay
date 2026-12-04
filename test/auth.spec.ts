@@ -305,7 +305,18 @@ it("autorizza solo email esatte, conserva il login e non rivela gli account fuor
         }),
       }),
     );
+  const errors = vi.spyOn(console, "error").mockImplementation(() => {});
   expect((await signup(environment, email.toUpperCase())).status).toBe(200);
+  expect(errors).not.toHaveBeenCalled();
+  // Un elenco misto ignora solo le voci non valide, accetta quelle valide e registra il conteggio.
+  const mixed = mailEnv(emailSender(), {
+    REGISTRATION_MODE: "approval",
+    REGISTRATION_ALLOWED_EMAILS: '["non-valida", "misto@example.invalid"]',
+  });
+  expect((await signup(mixed, "misto@example.invalid")).status).toBe(200);
+  expect(errors).toHaveBeenCalled();
+  expect(JSON.parse(String(errors.mock.calls[0]![0]))).toMatchObject({ operation: "sign_in" });
+  errors.mockRestore();
   const closed = { ...environment, REGISTRATION_ALLOWED_EMAILS: "[]" };
   for (const address of [email, "approvato+alias@example.invalid", "altro@example.invalid"]) {
     const denied = await signup(closed, address);
@@ -675,10 +686,16 @@ describe("Better Auth su Workers e D1", () => {
       .map((byte) => byte.toString(16).padStart(2, "0"))
       .join("")
       .toUpperCase();
-    const requested: string[] = [];
-    const range = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-      requested.push(input instanceof Request ? input.url : String(input));
-      return new Response(`0000000000000000000000000000000000A:0\r\n${sha1.slice(5)}:42`);
+    const requested: Array<{ url: string; headers: Headers; hasSignal: boolean }> = [];
+    const range = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      requested.push({
+        url: input instanceof Request ? input.url : String(input),
+        headers: new Headers(init?.headers),
+        hasSignal: Boolean(init?.signal),
+      });
+      return new Response(
+        `0000000000000000000000000000000000A:0\r\n${sha1.slice(5).toLowerCase()}:42`,
+      );
     });
     const signUp = (email: string, value: string) =>
       auth.handler(
@@ -691,8 +708,88 @@ describe("Better Auth su Workers e D1", () => {
     try {
       const rejected = await signUp("violata@example.invalid", password);
       expect(rejected.status).toBe(400);
-      expect(await rejected.json()).toMatchObject({ code: "PASSWORD_COMPROMISED" });
-      expect(requested).toEqual([`https://api.pwnedpasswords.com/range/${sha1.slice(0, 5)}`]);
+      expect(await rejected.json()).toMatchObject({
+        code: "PASSWORD_COMPROMISED",
+        message:
+          "The password you entered has been compromised. Please choose a different password.",
+      });
+      expect(requested.map((call) => call.url)).toEqual([
+        `https://api.pwnedpasswords.com/range/${sha1.slice(0, 5)}`,
+      ]);
+      expect(requested[0]!.headers.get("add-padding")).toBe("true");
+      expect(requested[0]!.headers.get("user-agent")).toBe("FiscalBay Password Checker");
+      expect(requested[0]!.hasSignal).toBe(true);
+      // Password con byte < 0x10 nello SHA-1 verifica il padding a due cifre esadecimali.
+      const zeroBytePassword = "Password-violata-5";
+      const zeroByteSha1 = [
+        ...new Uint8Array(
+          await crypto.subtle.digest("SHA-1", new TextEncoder().encode(zeroBytePassword)),
+        ),
+      ]
+        .map((byte) => byte.toString(16).padStart(2, "0"))
+        .join("")
+        .toUpperCase();
+      requested.length = 0;
+      range.mockImplementationOnce(async (input, init) => {
+        requested.push({
+          url: input instanceof Request ? input.url : String(input),
+          headers: new Headers(init?.headers),
+          hasSignal: Boolean(init?.signal),
+        });
+        return new Response(`${zeroByteSha1.slice(5)}:1\r\n`);
+      });
+      expect((await signUp("zero-byte@example.invalid", zeroBytePassword)).status).toBe(400);
+      expect(requested.map((call) => call.url)).toEqual([
+        `https://api.pwnedpasswords.com/range/${zeroByteSha1.slice(0, 5)}`,
+      ]);
+      // Password fuori dai limiti di lunghezza o non stringa non chiamano HIBP; i limiti esatti sì.
+      requested.length = 0;
+      await signUp("corta@example.invalid", "a".repeat(7));
+      await signUp("lunga@example.invalid", "a".repeat(129));
+      await auth.handler(
+        new Request(`${origin}/api/auth/sign-up/email`, {
+          method: "POST",
+          headers: { "content-type": "application/json", origin },
+          body: JSON.stringify({
+            name: "Non stringa",
+            email: "num@example.invalid",
+            password: 123,
+          }),
+        }),
+      );
+      await auth.handler(
+        new Request(`${origin}/api/auth/sign-in/email`, {
+          method: "POST",
+          headers: { "content-type": "application/json", origin },
+          body: JSON.stringify({ email: "sicura@example.invalid", password }),
+        }),
+      );
+      expect(requested).toEqual([]);
+      expect((await signUp("esatta-min@example.invalid", "a".repeat(8))).ok).toBe(true);
+      expect((await signUp("esatta-max@example.invalid", "b".repeat(128))).ok).toBe(true);
+      expect(requested).toHaveLength(2);
+      // Su origine HTTP locale il controllo HIBP non parte.
+      requested.length = 0;
+      const localAuth = createAuth(mailEnv(emailSender()));
+      expect(
+        (
+          await localAuth.handler(
+            new Request("http://localhost:5173/api/auth/sign-up/email", {
+              method: "POST",
+              headers: { "content-type": "application/json", origin: "http://localhost:5173" },
+              body: JSON.stringify({
+                name: "Locale",
+                email: "hibp-local@example.invalid",
+                password,
+              }),
+            }),
+          )
+        ).ok,
+      ).toBe(true);
+      expect(requested).toEqual([]);
+      // Una riga di padding con conteggio 0 non viene trattata come password compromessa.
+      range.mockImplementationOnce(async () => new Response(`${sha1.slice(5)}:0\n`));
+      expect((await signUp("padding-zero@example.invalid", password)).ok).toBe(true);
       expect((await signUp("sicura@example.invalid", "Un-altra-password-lunga")).ok).toBe(true);
       expect(
         await env.DB.prepare('SELECT email FROM "user" WHERE email IN (?, ?)')
@@ -719,13 +816,25 @@ describe("Better Auth su Workers e D1", () => {
       );
       expect(reset.status).toBe(400);
       expect(await reset.json()).toMatchObject({ code: "PASSWORD_COMPROMISED" });
-      expect(requested).toEqual([`https://api.pwnedpasswords.com/range/${sha1.slice(0, 5)}`]);
-      // Se Have I Been Pwned non risponde o va in errore, la registrazione degrada senza bloccare.
+      expect(requested.map((call) => call.url)).toEqual([
+        `https://api.pwnedpasswords.com/range/${sha1.slice(0, 5)}`,
+      ]);
+      // Se Have I Been Pwned risponde 503 (anche con corpo che contiene il suffisso) o va in errore,
+      // la registrazione degrada senza bloccare e registra l'errore con operation "sign_in".
       const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-      range.mockImplementationOnce(async () => new Response(null, { status: 503 }));
-      expect((await signUp("hibp-down@example.invalid", "Password-sicura-hibp-down")).ok).toBe(
-        true,
+      range.mockImplementationOnce(
+        async () => new Response(`${sha1.slice(5)}:42`, { status: 503 }),
       );
+      expect((await signUp("hibp-down@example.invalid", password)).ok).toBe(true);
+      expect(JSON.parse(String(errors.mock.calls[0]![0]))).toMatchObject({ operation: "sign_in" });
+      errors.mockClear();
+      range.mockImplementationOnce(async () => {
+        throw new Error("network timeout");
+      });
+      expect(
+        (await signUp("hibp-timeout@example.invalid", "Password-sicura-hibp-timeout")).ok,
+      ).toBe(true);
+      expect(JSON.parse(String(errors.mock.calls[0]![0]))).toMatchObject({ operation: "sign_in" });
       errors.mockRestore();
     } finally {
       range.mockRestore();

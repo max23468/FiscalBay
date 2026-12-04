@@ -28,7 +28,7 @@ afterEach(drainBackground);
 import { accountEmailBody } from "../app/account-email.server";
 import { supportEmail } from "../app/app-copy";
 import { handleAuthRequest } from "../app/auth-route.server";
-import { createAuth, gmailDomain } from "../app/auth.server";
+import { createAuth, gmailDomain, googlemailDomain } from "../app/auth.server";
 import { pendingEmailChange, emailVerificationSeconds } from "../app/domain/email-change.server";
 import { purgeExpiredRecords } from "../app/domain/maintenance.server";
 import { completeRegistration } from "../app/domain/registration.server";
@@ -224,6 +224,7 @@ describe("Collegamento e modifica dell'identità", () => {
 
   it.each([
     ["Gmail", `gmail@${gmailDomain}`, true, undefined, true],
+    ["Googlemail", `googlemail@${googlemailDomain}`, true, undefined, true],
     ["Workspace", "persona@azienda.invalid", true, "azienda.invalid", true],
     ["dominio senza hd", "persona@dominio.invalid", true, undefined, false],
     ["email non verificata", `nonverificata@${gmailDomain}`, false, undefined, false],
