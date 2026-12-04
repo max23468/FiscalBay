@@ -34,9 +34,7 @@ import { purgeExpiredRecords } from "../app/domain/maintenance.server";
 import { completeRegistration } from "../app/domain/registration.server";
 import { action as securityRouteAction } from "../app/routes/settings";
 import { action as signInAction } from "../app/routes/sign-in";
-import { turnstileField } from "../app/turnstile";
 import { routeResponse } from "./fixtures/route-fixtures";
-import { siteverify, testingKeyResult } from "./fixtures/turnstile-fixtures";
 
 describe("Collegamento e modifica dell'identità", () => {
   const origin = "http://localhost:5173";
@@ -517,11 +515,7 @@ describe("Collegamento e modifica dell'identità", () => {
         html: expect.stringContaining('<html lang="it">'),
       });
       send.mockClear();
-      // Il link per la password è una richiesta di reset: senza verifica Turnstile non parte.
-      expect(await outcome({ intent: "password", [turnstileField]: "" }, securityAction)).toContain(
-        "verifica-non-riuscita",
-      );
-      expect(send).not.toHaveBeenCalled();
+      // Utente già autenticato: il link per impostare la password parte senza Turnstile.
       expect(await outcome({ intent: "password" }, securityAction)).toContain("password-link");
       await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
       const message = send.mock.calls[0]![0] as { to: string; text: string };
@@ -637,13 +631,7 @@ describe("Collegamento e modifica dell'identità", () => {
     send.mockClear();
     expect(await request("email.destinazione@example.invalid")).toContain("email-richiesta");
     await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
-    // Il nuovo invio del link passa da Turnstile; con Siteverify indisponibile non parte.
-    siteverify.answer = () => new Response(null, { status: 503 });
-    expect(
-      (await securityAction(user.cookie, { intent: "reinvia-email" })).headers.get("location"),
-    ).toContain("verifica-non-disponibile");
-    siteverify.answer = () => Response.json(testingKeyResult);
-    expect(send).toHaveBeenCalledOnce();
+    // Utente già autenticato: il reinvio del link di cambio email non è bloccato da Turnstile.
     expect(
       (
         await securityAction(user.cookie, {

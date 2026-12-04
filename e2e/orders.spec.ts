@@ -1046,7 +1046,7 @@ for (const language of ["it", "en"] as const) {
       await expect(page.locator("main > div > header [role=status]")).toHaveClass(/text-warning/);
       await expect(
         page.getByRole("button", { name: t("Riprova", "Try again"), exact: true }).first(),
-      ).toBeDisabled();
+      ).toBeEnabled();
       expect(errors).toEqual([]);
     });
   }

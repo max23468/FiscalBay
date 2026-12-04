@@ -1179,7 +1179,8 @@ it("la cache delle chiavi conserva cento elementi ed elimina il più vecchio", a
     fetcher,
     at + 10 * 60000,
   );
-  expect(fetcher).toHaveBeenCalledTimes(2);
+  // La chiave 0 è stata espulsa e viene riletta (il token dell'applicazione resta in cache).
+  expect(fetcher).toHaveBeenCalledTimes(1);
 });
 
 it("i token challenge rispettano alfabeto e limiti del contratto eBay", async () => {

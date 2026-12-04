@@ -42,7 +42,6 @@ import {
   saveSetting,
   setupScenarios,
 } from "./fixtures/stores-scenarios";
-import { siteverify } from "./fixtures/turnstile-fixtures";
 
 setupScenarios();
 
@@ -348,23 +347,11 @@ describe("modulo di assistenza", () => {
     errors.mockRestore();
   });
 
-  it("chiede la verifica Turnstile prima del limite e dell'invio", async () => {
+  it("consente l'invio dell'assistenza agli utenti autenticati senza blocchi Turnstile", async () => {
     const seller = await verifiedSession("verifica-supporto@example.invalid");
-    const notices = appCopy.it.access.signInNotices;
-    expect(await request(seller.cookie, { [turnstileField]: "" })).toMatchObject({
-      init: { status: 400 },
-      data: { ok: false, notice: notices["verifica-non-riuscita"] },
-    });
-    siteverify.answer = () => Response.json({ success: false, "error-codes": ["internal-error"] });
-    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect(await request(seller.cookie)).toMatchObject({
-      init: { status: 503 },
-      data: { ok: false, notice: notices["verifica-non-disponibile"] },
-    });
-    expect(errors.mock.calls.join("\n")).toContain('"operation":"turnstile"');
-    errors.mockRestore();
-    expect(toSupport()).toEqual([]);
-    expect(await count("support_requests")).toBe(0);
+    expect(await request(seller.cookie, { [turnstileField]: "" })).toEqual({ ok: true });
+    expect(toSupport()).toHaveLength(1);
+    expect(await count("support_requests")).toBe(1);
   });
 });
 

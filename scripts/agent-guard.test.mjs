@@ -10,15 +10,14 @@ const edit = (file_path, input = {}, applied = () => false, cwd = "/repo") =>
   guard({ tool_name: "Edit", cwd, tool_input: { file_path, ...input } }, { root, applied });
 
 describe("hook degli agenti", () => {
-  it("ferma i comandi che perdono lavoro altrui o riscrivono la storia", () => {
+  it("ferma i comandi che perdono lavoro o riscrivono la storia condivisa", () => {
     for (const command of [
       "git reset --hard origin/develop",
       "git reset -q --hard",
       "git push --force origin branch",
       "git push origin branch -f",
-      "git push --force-with-lease",
-      "git stash",
-      "git stash push -m prova",
+      "git push --force-with-lease origin develop",
+      "git push --force-with-lease origin main",
       "git clean -fd",
       "git checkout -- .",
       "git restore .",
@@ -28,11 +27,15 @@ describe("hook degli agenti", () => {
       assert.ok(bash(command), command);
   });
 
-  it("lascia passare letture, commit e i comandi Wrangler ammessi", () => {
+  it("lascia passare letture, stash, force-with-lease su feature branch e stringhe in grep/commit", () => {
     for (const command of [
       "git status",
+      "git stash",
       "git stash list",
       "git push -u origin branch",
+      "git push --force-with-lease origin fix/branch",
+      'grep "git stash" scripts/agent-guard.mjs',
+      'git commit -m "remove git reset --hard check"',
       "git reset --soft HEAD~1",
       "git restore app/routes/site.tsx",
       "git checkout -b nuovo",

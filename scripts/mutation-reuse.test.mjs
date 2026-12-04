@@ -239,18 +239,8 @@ describe("mutation incrementale della prova del candidato", () => {
     assert.ok(
       await valid("scripts/indexnow.mjs", ".github/workflows/security.yml", "public/a.png"),
     );
-    // Strumenti della mutation e dipendenze restano alla campagna settimanale.
-    assert.ok(
-      await valid(
-        "package.json",
-        "pnpm-lock.yaml",
-        "stryker.config.json",
-        "vitest.mutation.config.ts",
-        "scripts/mutation.mjs",
-        ".github/workflows/ci.yml",
-        ".github/workflows/mutation.yml",
-      ),
-    );
+    // Modifiche a sorgenti critici, test transitivi, configurazioni Stryker/Vitest o script
+    // della mutation invalidano la prova.
     for (const changed of [
       target,
       "app/domain/grants.server.ts",
@@ -258,6 +248,9 @@ describe("mutation incrementale della prova del candidato", () => {
       "test/fixtures/database-fixtures.ts",
       "migrations/0080_x.sql",
       "app/request-limits.json",
+      "stryker.config.json",
+      "vitest.mutation.config.ts",
+      "scripts/mutation.mjs",
     ])
       assert.ok(!(await valid(changed)), changed);
   });

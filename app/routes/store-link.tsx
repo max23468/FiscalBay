@@ -24,7 +24,7 @@ import { storeLinkAdmitted } from "../domain/admission.server";
 import { readPreferences } from "../domain/preferences.server";
 import { registrationComplete, registrationStatus } from "../domain/registration.server";
 import { serviceSetting } from "../domain/service-settings.server";
-import { ebayOutages, listStores, listStoreScopes } from "../domain/stores.server";
+import { listStores, listStoreScopes } from "../domain/stores.server";
 import { errorResponse } from "../error-response";
 import { tracePhase } from "../errors";
 import { languageFromPath, localizedPath } from "../i18n";
@@ -166,10 +166,6 @@ async function start(request: Request) {
       )
     )
       return errorResponse(request, "INVALID_REQUEST");
-    // Come in Ordini e Negozi, con eBay che non risponde il ricollegamento resta sospeso.
-    if (ebayOutages(stores).has(ebayEnvironment)) {
-      return redirect(withStoreNotice(back, "ebay-non-risponde"), { status: 303, ...noStore });
-    }
   }
   return redirect(
     await startStoreLink(

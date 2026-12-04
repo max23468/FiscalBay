@@ -54,20 +54,10 @@ export function contentSecurityPolicy(nonce: string): string {
   ].join("; ");
 }
 
-/**
- * Trusted Types in sola osservazione: segnala le scritture di stringhe nei punti del DOM che
- * eseguono codice, senza bloccarle, finché le segnalazioni non mostrano che nessun percorso
- * dell'app ne dipende.
- */
-export function reportOnlyPolicy(): string {
-  return ["require-trusted-types-for 'script'", ...reporting].join("; ");
-}
-
 /** Intestazioni di sicurezza di ogni documento HTML preparato dal Worker. */
 export function documentSecurityHeaders(nonce: string): Record<string, string> {
   return {
     "Content-Security-Policy": contentSecurityPolicy(nonce),
-    "Content-Security-Policy-Report-Only": reportOnlyPolicy(),
     "Reporting-Endpoints": `${reportGroup}="${cspReportPath}"`,
   };
 }

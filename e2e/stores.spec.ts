@@ -161,10 +161,10 @@ test.describe("impostazioni e profilo", () => {
             name: t("Collega negozio eBay", "Connect eBay store"),
             includeHidden: true,
           }),
-        ).toBeDisabled();
+        ).toBeEnabled();
         await expect(
           panel.getByRole("button", { name: t("Reimporta storico", "Re-import history") }),
-        ).toBeDisabled();
+        ).toBeEnabled();
         const remove = panel.getByRole("button", {
           name: t("Scollega ed elimina negozio", "Disconnect and delete store"),
           exact: true,

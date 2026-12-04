@@ -455,7 +455,7 @@ it("durante la sospensione pagine, webhook, coda e cron non toccano i dati", asy
   const sync = { body: { syncStore: "webhook-store" }, ack: vi.fn(), retry: vi.fn(), attempts: 1 };
   await worker.queue({ messages: [sync] } as unknown as MessageBatch<unknown>, suspended);
   expect(sync.ack).not.toHaveBeenCalled();
-  expect(sync.retry).toHaveBeenCalledWith({ delaySeconds: 43_200 });
+  expect(sync.retry).toHaveBeenCalledWith({ delaySeconds: 600 });
   await worker.scheduled({ scheduledTime: now.getTime() } as ScheduledController, suspended);
   expect(sendBatch).not.toHaveBeenCalled();
   expect(send).not.toHaveBeenCalled();
@@ -474,7 +474,7 @@ it("il blocco D1 ferma coda e cron; le pagine si fermano con il segreto", async 
     .run();
   const sync = { body: { syncStore: "synthetic-store" }, retry: vi.fn() };
   await worker.queue({ messages: [sync] } as unknown as MessageBatch<unknown>, environment);
-  expect(sync.retry).toHaveBeenCalledWith({ delaySeconds: 43_200 });
+  expect(sync.retry).toHaveBeenCalledWith({ delaySeconds: 600 });
   await worker.scheduled({ scheduledTime: now.getTime() } as ScheduledController, environment);
   expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM service_activity").first("n")).toBe(0);
   expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM scheduled_tasks").first("n")).toBe(0);

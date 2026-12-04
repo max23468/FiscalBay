@@ -189,6 +189,7 @@ async function ebayEvent(
     ebayEnvironment,
     fetcher,
     now.getTime(),
+    request.headers.get("cf-connecting-ip") ?? "",
   );
   if (topic === "BULK_DATA_TRANSFER_THRESHOLD")
     return { threshold: { environment: ebayEnvironment, data: notification.data } };

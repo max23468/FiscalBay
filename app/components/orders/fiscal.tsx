@@ -160,7 +160,7 @@ function FiscalSlot({ tone, children }: { tone: "neutral" | "info" | "danger"; c
 function IdentifierNote({ identifier, prefix }: { identifier: TaxIdentifierView; prefix: string }) {
   const { t } = useCopy();
   const { quality } = identifier;
-  if (quality !== "valid" && quality !== "unchecked") {
+  if (quality === "format" || quality === "checksum" || quality === "name") {
     return (
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm leading-relaxed text-pretty sm:col-span-2">
         <StatusBadge tone="warning">{t.orders.codeToCheck[identifier.type]}</StatusBadge>
@@ -171,11 +171,11 @@ function IdentifierNote({ identifier, prefix }: { identifier: TaxIdentifierView;
       </div>
     );
   }
-  if (quality === "unchecked") {
+  if (quality === "unchecked" || quality === "unverifiable") {
     return (
       <CardNote>
         {prefix}
-        {t.orders.quality.unchecked}
+        {t.orders.quality[quality]}
       </CardNote>
     );
   }
@@ -260,7 +260,11 @@ export function FiscalCodes({
               <TaxCode
                 value={displayTaxValue(identifier)}
                 labels={taxCodeLabels(name, order.ebayOrderId, t)}
-                warning={identifier.quality !== "valid" && identifier.quality !== "unchecked"}
+                warning={
+                  identifier.quality === "format"
+                  || identifier.quality === "checksum"
+                  || identifier.quality === "name"
+                }
                 reveal={revealed}
               />
             </div>

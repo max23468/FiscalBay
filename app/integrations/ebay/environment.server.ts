@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { isProduction } from "../../app-links";
 import type { EbayEnvironment } from "../../view-models";
 import { upstreamJson, UpstreamError, type UpstreamOptions } from "../http.server";
 
@@ -29,9 +30,7 @@ type EbayBindings = OptionalEbaySecrets & {
 
 export function sandboxAvailable(env: EbayBindings): boolean {
   return (
-    ["test.fiscalbay.it", "localhost", "127.0.0.1", "[::1]"].includes(
-      new URL(env.APP_ORIGIN).hostname,
-    )
+    !isProduction(env)
     && env.EBAY_SANDBOX_ENABLED === "true"
     && Boolean(
       env.EBAY_SANDBOX_CLIENT_ID && env.EBAY_SANDBOX_CLIENT_SECRET && env.EBAY_SANDBOX_RUNAME,
@@ -99,6 +98,10 @@ export function requestToken<Schema extends z.ZodType>(
   );
 }
 
+// Cache in memoria per fetcher: in Production `fetch` è stabile nell'isolate e il token resta
+// valido fino a 60 secondi prima della scadenza; nelle prove ogni mock fetcher resta isolato.
+const appTokens = new WeakMap<typeof fetch, Map<string, { value: string; until: number }>>();
+
 /**
  * Token dell'applicazione (`client_credentials`) per le API che non agiscono per un negozio, come
  * quote e chiavi delle notifiche.
@@ -108,14 +111,30 @@ export async function applicationToken(
   fetcher: typeof fetch,
   options: Pick<UpstreamOptions, "timeoutMs"> = {},
   scope = "https://api.ebay.com/oauth/api_scope",
+  now = Date.now(),
 ): Promise<string> {
+  const key = `${configuration.clientId}:${configuration.apiOrigin}:${scope}`;
+  let bucket = appTokens.get(fetcher);
+  const cached = bucket?.get(key);
+  if (cached && cached.until > now) return cached.value;
   const token = await requestToken(
     configuration,
     fetcher,
-    z.object({ access_token: z.string().min(1).max(8192) }),
+    z.object({
+      access_token: z.string().min(1).max(8192),
+      expires_in: z.number().int().positive().optional(),
+    }),
     { grant_type: "client_credentials", scope },
     { ...options, maxBytes: 16_384 },
   );
+  const ttlSeconds = Math.max(0, (token.expires_in ?? 7200) - 60);
+  if (ttlSeconds > 0) {
+    if (!bucket) {
+      bucket = new Map();
+      appTokens.set(fetcher, bucket);
+    }
+    bucket.set(key, { value: token.access_token, until: now + ttlSeconds * 1000 });
+  }
   return token.access_token;
 }
 

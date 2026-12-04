@@ -90,14 +90,17 @@ export function taxQuality(
   const kind = taxIdentifierType(tax.type, tax.issuingCountry);
   if (kind === "OTHER") return "unchecked";
   const value = tax.value.replace(/\s/gu, "").toUpperCase();
-  // Anche il CF provvisorio/numerico usa undici cifre e questo controllo.
-  if (kind === "PIVA" || value.length === 11) {
-    if (!/^\d{11}$/u.test(value) || /^0+$/u.test(value)) return "format";
-    const sum = Array.from(value.slice(0, 10)).reduce((total, digit, index) => {
+  // Anche il CF provvisorio/numerico usa undici cifre; per la Partita IVA italiana accetta
+  // l'eventuale prefisso "IT" prima delle undici cifre.
+  const piva =
+    kind === "PIVA" && value.startsWith("IT") && value.length === 13 ? value.slice(2) : value;
+  if (kind === "PIVA" || piva.length === 11) {
+    if (!/^\d{11}$/u.test(piva) || /^0+$/u.test(piva)) return "format";
+    const sum = Array.from(piva.slice(0, 10)).reduce((total, digit, index) => {
       const number = Number(digit) * (index % 2 ? 2 : 1);
       return total + (number > 9 ? number - 9 : number);
     }, 0);
-    return (10 - (sum % 10)) % 10 === Number(value[10]) ? "valid" : "checksum";
+    return (10 - (sum % 10)) % 10 === Number(piva[10]) ? "valid" : "checksum";
   }
   if (
     !/^[A-Z]{6}[\dLMNPQRSTUV]{2}[ABCDEHLMPRST][\dLMNPQRSTUV]{2}[A-Z][\dLMNPQRSTUV]{3}[A-Z]$/u.test(

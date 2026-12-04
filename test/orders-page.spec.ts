@@ -17,6 +17,7 @@ import { visibleOrderFacets } from "../app/domain/orders.server";
 import { completeRegistration, marketingTextVersions } from "../app/domain/registration.server";
 import { setSwitch } from "../app/domain/service-settings.server";
 import { ebayOutage, listStores } from "../app/domain/stores.server";
+import { formatAfterCursor } from "../app/orders/order-criteria";
 import { loader as loadNotifications } from "../app/routes/notifications";
 import { action as unlockAction, loader as loadHome } from "../app/routes/orders";
 import { action as startStoreLink } from "../app/routes/store-link";
@@ -775,6 +776,11 @@ describe("pagina Ordini reale", () => {
     // Un cursore alterato o futuro non va oltre l'istante della richiesta.
     expect(await listed("/app/ordini?vista=zzzzzzzzzz")).toMatchObject({ total: 11, incoming: 0 });
     expect(await listed("/app/ordini?vista=..")).toMatchObject({ total: 11, incoming: 0 });
+    // Il cursore `dopo` prosegue la paginazione oltre il limite di una singola finestra senza muro.
+    const cursor = encodeURIComponent(formatAfterCursor(first.orders[first.orders.length - 1]!));
+    const afterCursor = await listed(`/app/ordini?dopo=${cursor}&vista=${first.snapshot}`);
+    expect(afterCursor.limited).toBe(false);
+    expect(afterCursor.orders.map(({ id }) => id)).toEqual(["x-6", "x-7"]);
   });
 
   it("un nuovo accesso riapre soltanto il negozio ricordato, se ancora fra i filtri", async () => {
@@ -882,26 +888,22 @@ describe("pagina Ordini reale", () => {
          VALUES ('s-a', 'fulfillment', 'ebay-a', 'o-a', ?1, ?1, 'unavailable', 5)`,
       ).bind(now),
     ]);
+    // Due letture fallite mostrano l'avviso ma non bloccano Riprova, Sincronizza, Reimporta né Ricollega.
     const send = vi.spyOn(env.WORK_QUEUE, "send").mockResolvedValue(queued);
     expect(await ordersAction(cookie, { intent: "retry", order: "o-a" })).toMatchObject({
-      data: { ok: false, notice: appCopy.it.stores.ebayDown },
-      init: { status: 409 },
+      ok: true,
     });
-    // Anche Sincronizza, Reimporta e Ricollega restano sospese sul server.
     for (const intent of ["store-sync", "store-reimport"])
       expect(
         await callRoute(storesAction, "/app/negozi", { cookie, fields: { intent, store: "s-a" } }),
-      ).toMatchObject({
-        data: { ok: false, notice: appCopy.it.stores.ebayDown },
-        init: { status: 409 },
-      });
+      ).toMatchObject({ ok: true });
     const reconnect = await routeResponse(startStoreLink, "/app/negozi/collega", {
       cookie,
       fields: { negozio: "s-a", da: "negozi" },
     });
     expect(reconnect.status).toBe(303);
-    expect(reconnect.headers.get("location")).toBe("/app/negozi?negozio=ebay-non-risponde");
-    expect(send).not.toHaveBeenCalled();
+    expect(reconnect.headers.get("location")).toContain("https://auth.ebay.com/");
+    expect(send).toHaveBeenCalled();
     send.mockRestore();
     // Un negozio Sandbox che legge non cambia l'indisponibilità di Production, e viceversa.
     await insertStore({ id: "s-sb", ebayUserId: "e-sb", environment: "sandbox" }).run();

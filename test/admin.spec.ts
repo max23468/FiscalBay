@@ -413,19 +413,13 @@ describe("accesso tecnico con token", () => {
     });
     expect(result).toMatchObject({ access: "agent", technical: true, passkeyUntil: null });
     expect(result.page).toMatchObject({ section: "registro" });
-    // Le operazioni passano come per la sessione con passkey, con motivo e controllo d'origine.
+    // Le operazioni con token Bearer esplicito non richiedono l'header browser `Origin` (CSRF).
     const granted = await callRoute(adminAction, "/admin", {
       headers: bearer(),
       fields: { intent: "grant-premium", spazio: "w-a", giorni: "3", motivo: "Disservizio" },
+      origin: null,
     });
     expect(granted).toMatchObject({ ok: true });
-    await expect(
-      callRoute(adminAction, "/admin", {
-        headers: bearer(),
-        fields: { intent: "grant-premium", spazio: "w-a", giorni: "3", motivo: "Disservizio" },
-        origin: "https://altro.invalid",
-      }),
-    ).rejects.toMatchObject({ status: 403 });
     expect(await audit()).toEqual([
       { operation: "agent-read", target: "page:/admin/registro", reason: null, outcome: "done" },
       {
@@ -433,12 +427,6 @@ describe("accesso tecnico con token", () => {
         target: "workspace:w-a",
         reason: "Disservizio",
         outcome: "done",
-      },
-      {
-        operation: "grant-premium",
-        target: "workspace:w-a",
-        reason: "Disservizio",
-        outcome: "foreign_origin",
       },
     ]);
     expect(
@@ -453,7 +441,6 @@ describe("accesso tecnico con token", () => {
     ).toEqual({ used_at: now });
     // Le letture tecniche non affollano le ultime operazioni della panoramica.
     expect((await listAudit(env.DB, { changes: true })).map((entry) => entry.operation)).toEqual([
-      "grant-premium",
       "grant-premium",
     ]);
   });

@@ -280,19 +280,9 @@ jobs:
       - name: Check complete browser evidence
         if: inputs.scope == 'full' && needs.select.outputs.run-id == ''
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           SKIP_PAGES: ${{ inputs.skip_pages }}
           VITE_RELEASE_DAY: ${{ inputs.day }}
         run: node scripts/browser-evidence.mjs test-results/candidate --grep-invert "${SKIP_PAGES}"
-      - name: Preserve unstable tests
-        if: inputs.scope == 'full' && needs.select.outputs.run-id == ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: flaky-tests
-          overwrite: true
-          path: test-results/candidate/flaky.json
-          retention-days: 14
       - name: Record page coverage and dependencies
         if: inputs.scope == 'full' && needs.select.outputs.run-id == '' && inputs.skip_pages == ''
         run: node scripts/pages-reuse.mjs --record test-results/candidate/pages-full.json

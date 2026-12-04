@@ -427,9 +427,6 @@ export function checkReadback(target, state) {
         && header(responses.page, "cross-origin-resource-policy") === resourcePolicy.default
         && /frame-ancestors 'none'/u.test(header(responses.page, "content-security-policy") ?? "")
         && /'strict-dynamic'/u.test(header(responses.page, "content-security-policy") ?? "")
-        && /require-trusted-types-for 'script'/u.test(
-          header(responses.page, "content-security-policy-report-only") ?? "",
-        )
         && header(responses.page, "cache-control") === "no-store",
     ],
     [

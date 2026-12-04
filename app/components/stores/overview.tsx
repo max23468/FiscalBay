@@ -147,7 +147,7 @@ function OverviewActions({ store, data }: { store: StoreView; data: StoresPageDa
       {disconnected || needsReconnect(store) ? (
         <ReconnectButton
           store={store}
-          ebayDown={ebayDownFor(data, store)}
+          ebayDown={Boolean(data.ebayMaintenance)}
           connectHref={data.connectHref}
           prominent
         />
@@ -155,7 +155,7 @@ function OverviewActions({ store, data }: { store: StoreView; data: StoresPageDa
         <Button
           size="sm"
           className={button}
-          disabled={!ready || ebayDownFor(data, store) || store.syncing}
+          disabled={!ready || data.ebayMaintenance || store.syncing}
           onClick={() => action.run("store-sync", { store: store.id })}
         >
           <RefreshCw aria-hidden="true" data-icon="inline-start" />

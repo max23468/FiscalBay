@@ -128,11 +128,11 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: node scripts/release/release-cycle.mjs qualification-base --base "${BASE_SHA}" --head "${HEAD_SHA}"
 
-      # Sul push il confronto parte dall'ultimo deploy test riuscito, o dalla run verde successiva
-      # senza modifiche da distribuire: una run annullata o un deploy fallito restano nel diff.
+      # Sul push o workflow_dispatch su develop il confronto parte dall'ultimo deploy test riuscito:
+      # così anche i merge automatici di Dependabot classificano il diff e riusano gli artefatti.
       - name: Find last test deploy
         id: deployed
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
@@ -144,7 +144,7 @@ jobs:
         id: detect
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || steps.deployed.outputs.sha }}
-          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.sha || github.event.after }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request' && github.sha || github.event.after || inputs.expected_sha || github.sha }}
         run: node scripts/classify-changes.mjs --base "${BASE_SHA}" --head "${HEAD_SHA}" --github-output
 
       - name: Identify tree
@@ -504,93 +504,12 @@ jobs:
           path: test-results/
           retention-days: 7
 
-  # Moduli critici cambiati o importati da un test cambiato, per intero e in modo incrementale: un
-  # mutante sopravvissuto si corregge nella PR, non alla qualifica del candidato, che riusa questa
-  # prova per lo stesso contenuto. I consumatori restano al candidato e alla campagna settimanale.
-  mutation-pr:
-    name: Mutation ${{ matrix.target }} ${{ matrix.shard }}
-    needs: verify
-    if: github.event_name == 'pull_request' && github.event.pull_request.draft != true && needs.verify.outputs.mutation-pr != '{"include":[]}'
-    runs-on: ubuntu-26.04
-    # Senza riferimento una parte prova circa 150 mutanti, dopo la prova iniziale della suite che
-    # può durare fino a venti minuti.
-    timeout-minutes: 60
-    concurrency:
-      group: mutation-pr-${{ github.event.pull_request.number }}-${{ strategy.job-index }}
-      cancel-in-progress: true
-    strategy:
-      fail-fast: false
-      # Con quattro alla volta le parti aspettavano 26 minuti a p50 e oltre due ore a p95 dopo
-      # `Verify`. Dieci, più gli otto browser, restano sotto i venti job contemporanei dell'account.
-      max-parallel: 10
-      matrix: ${{ fromJSON(needs.verify.outputs.mutation-pr) }}
-    env:
-      MUTATION_TARGET: ${{ matrix.target }}
-      MUTATION_SHARD: ${{ matrix.shard }}
-      MUTATION_RANGES: ${{ matrix.ranges }}
-      MUTATION_DIGEST: ${{ matrix.digest }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-          filter: blob:none
-
-      - name: Set up Node and dependencies
-        uses: ./.github/actions/setup
-
-      # Il modulo in un solo job parte dal riferimento completo che ha deciso la matrice.
-      - name: Restore complete develop reference
-        if: matrix.reference
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .mutation-references
-          key: mutation-references-${{ github.sha }}
-          restore-keys: mutation-references-
-
-      # Il riferimento della stessa parte, salvato su `develop` dall'ultima qualifica o campagna
-      # riuscita; con parti diverse quello più recente del modulo, che copre comunque i suoi mutanti.
-      - name: Restore develop reference
-        if: ${{ !matrix.reference }}
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .mutation-reference
-          key: mutation-reference-${{ matrix.target }}-${{ matrix.shard }}-${{ github.sha }}
-          restore-keys: |
-            mutation-reference-${{ matrix.target }}-${{ matrix.shard }}-
-            mutation-reference-${{ matrix.target }}-
-
-      # La prova più recente della stessa PR su un antenato della testa, preferendo la stessa parte,
-      # altrimenti il riferimento: Stryker ripete soltanto i mutanti con codice o test cambiati.
-      - name: Restore incremental base
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          REPOSITORY_ID: ${{ github.repository_id }}
-          HEAD_REF: ${{ github.head_ref }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          MUTATION_REFERENCE: ${{ matrix.reference || '.mutation-reference/incremental.json' }}
-        run: node scripts/mutation.mjs --incremental-base "${RUNNER_TEMP}/mutation-base.json"
-
-      - name: Qualify critical module
-        env:
-          MUTATION_INCREMENTAL_BASE: ${{ runner.temp }}/mutation-base.json
-        run: pnpm test:mutation "${MUTATION_TARGET}"
-
-      - name: Preserve incremental report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mutation-pr-${{ github.run_id }}-${{ github.run_attempt }}-${{ strategy.job-index }}
-          path: reports/mutation/
-          if-no-files-found: ignore
-          retention-days: 7
-
   # Unico controllo richiesto dalla protezione dei branch: riassume gli esiti dei job.
+  # La mutation testing resta nei workflow dedicati (settimanale/manuale e qualifica) e non blocca
+  # le PR.
   gate:
     name: Node 26
-    needs: [verify, checks, tests, coverage, browser, mutation-pr]
+    needs: [verify, checks, tests, coverage, browser]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
@@ -611,13 +530,13 @@ jobs:
             esac
           done
 
-  # L'attesa di `Promuovi` si consuma qui: la qualifica parte dopo ogni merge, e i merge ravvicinati
-  # si accorpano nella coda di `candidate-qualification`.
+  # L'attesa di `Promuovi` si consuma qui: la qualifica parte dopo ogni merge (incluso Dependabot
+  # via workflow_dispatch), e i merge ravvicinati si accorpano nella coda di `candidate-qualification`.
   candidate:
     name: Avvia qualifica
     needs: gate
     # Un job saltato a monte, normale con un diff piccolo, non deve saltare anche questo.
-    if: ${{ !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/develop' && needs.gate.result == 'success' }}
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/develop' && needs.gate.result == 'success' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     permissions:

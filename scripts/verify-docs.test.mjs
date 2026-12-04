@@ -69,10 +69,9 @@ describe("integrità dei documenti", () => {
         `\n\n#### ${code} · Prova\n\n**Stato:** ${status}\n\n${"parola ".repeat(words)}\n`;
       writeFileSync(roadmapFile, pending + task("Completato", 100) + task("Da completare", 400));
       assert.equal(check("# Roadmap\n").status, 0);
+      // Nessun limite arbitrario di 150 parole sui task completati.
       writeFileSync(roadmapFile, pending + task("Completato", 400));
-      const long = check("# Roadmap\n");
-      assert.equal(long.status, 1);
-      assert.ok(long.errors.some((error) => error.code === "TASK_LENGTH"));
+      assert.equal(check("# Roadmap\n").status, 0);
       writeFileSync(roadmapFile, pending);
       // La sigla si compone: verify:repo la rifiuta anche nei test.
       const milestone = "M" + "9-02";

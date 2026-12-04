@@ -623,8 +623,10 @@ for (const width of [390, 768, 1440]) {
       // Tutti i campi sono obbligatori: nessuna legenda né asterisco.
       await expect(profile.getByText(it ? "Campo obbligatorio" : "Required field")).toHaveCount(0);
       await expect(profile.locator("label span[aria-hidden=true]")).toHaveCount(0);
-      // Il tipo di account è un dato in sola lettura, con etichetta e valore.
-      await expect(profile.getByRole("definition")).toHaveText(it ? "Azienda" : "Business");
+      // Il tipo di account è modificabile tra Privato e Azienda.
+      await expect(
+        profile.getByRole("radio", { name: it ? "Azienda" : "Business", exact: true }),
+      ).toBeChecked();
       // Nome e cognome affiancati da 640 px, con una larghezza contenuta.
       const [firstBox, lastBox] = [await first.boundingBox(), await last.boundingBox()];
       if (width >= 640) {
@@ -754,18 +756,6 @@ test.describe("assistenza reale", () => {
       const it = language === "it";
       const id = `support-${language}-${browserName}`;
       await useLocalAccount(context, "member", baseURL!, id);
-      // La preview usa la chiave di test. Siteverify verifica il token di prova, mentre il
-      // browser non dipende dal download dello script esterno per collaudare il modulo.
-      await page.route("https://challenges.cloudflare.com/turnstile/v0/api.js*", (route) =>
-        route.fulfill({
-          contentType: "text/javascript",
-          body: `window.turnstile = {
-            render(_, options) { this.options = options; return "widget"; },
-            execute() { this.options.callback("XXXX.DUMMY.TOKEN.XXXX"); },
-            reset() {}, remove() {},
-          };`,
-        }),
-      );
       await open(page, `${it ? "" : "/en"}/app/impostazioni/supporto`);
       const message = page.getByRole("textbox", {
         name: it ? "Messaggio" : "Message",

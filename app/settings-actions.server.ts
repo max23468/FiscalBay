@@ -60,8 +60,6 @@ import { accountExportScope } from "./orders/export-scope.server";
 import { onlyAvailable, type OrderScope, type OrderTally } from "./orders/order-criteria";
 import { requestAccountDeletion } from "./security-actions.server";
 import { planDiagnostics } from "./support";
-import { turnstileActions } from "./turnstile";
-import { turnstileFailure } from "./turnstile.server";
 import {
   orderPeriods,
   orderPeriodStart,
@@ -146,11 +144,6 @@ async function sendSupport(request: Request, area: AccountArea, form: FormData) 
   const t = appCopy[area.language].settings.support;
   const support = parseSupportRequest(form);
   if (!support) return actionFailure(400, t.invalid);
-  const check = await turnstileFailure(env, request, form, turnstileActions.support);
-  if (check) {
-    const notice = appCopy[area.language].access.signInNotices[check];
-    return actionFailure(check === "verifica-non-disponibile" ? 503 : 400, notice);
-  }
   const userId = area.session.user.id;
   const now = new Date();
   const reserved = await reserveSupportRequest(env.DB, userId, now);
@@ -457,8 +450,6 @@ export const settingsActions: Record<string, AreaAction> = {
   profile: {
     run: async ({ area, form }) => {
       const t = appCopy[area.language].profile;
-      // Nome, cognome e ragione sociale; il tipo di account resta quello registrato.
-      form.set("tipo", area.profile.accountType === "business" ? "azienda" : "privato");
       const profile = parseProfile(form);
       if (!profile) return actionFailure(400, t.invalid);
       await completeRegistration(env.DB, {

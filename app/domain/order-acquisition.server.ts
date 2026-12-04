@@ -18,7 +18,11 @@ import {
   readListing,
   type ListingSummary,
 } from "../integrations/ebay/order-api.server";
-import { openToken, rejectCredentials } from "../integrations/ebay/seller-credentials.server";
+import {
+  openToken,
+  refreshStoreToken,
+  rejectCredentials,
+} from "../integrations/ebay/seller-credentials.server";
 import { readTradingOrders, tradingReachDays } from "../integrations/ebay/trading.server";
 import { UpstreamError } from "../integrations/http.server";
 import { inSequence } from "../sequence";
@@ -806,7 +810,27 @@ export async function consumeOrderConfirmation(
     await requestStoreRead(env.DB, store.store_id, store.granted_at, now.toISOString()).run();
     return;
   }
-  if (store.access_expires_at <= now.toISOString()) throw new UpstreamError("credentials");
+  if (store.access_expires_at <= now.toISOString()) {
+    const refreshed = await refreshStoreToken({ env, storeId: store.store_id, fetcher, now });
+    if (refreshed !== "refreshed") throw new UpstreamError("credentials");
+    const updated = await env.DB.prepare(
+      `SELECT access_token, access_expires_at, granted_at, scopes
+         FROM ebay_store_credentials
+        WHERE store_id = ?1 AND granted_at = ?2 AND rejected_at IS NULL`,
+    )
+      .bind(store.store_id, store.granted_at)
+      .first<{
+        access_token: string;
+        access_expires_at: string;
+        granted_at: string;
+        scopes: string | null;
+      }>();
+    if (!updated || updated.access_expires_at <= now.toISOString())
+      throw new UpstreamError("credentials");
+    store.access_token = updated.access_token;
+    store.access_expires_at = updated.access_expires_at;
+    store.scopes = updated.scopes;
+  }
   const result = await acquireOrders({
     db: env.DB,
     storeId: store.store_id,

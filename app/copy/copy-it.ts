@@ -528,7 +528,8 @@ export const it = {
     elsewhereTitle: "Negozio già collegato a un altro account",
     elsewhereBody:
       "Questo negozio eBay è collegato a un altro account FiscalBay. Accedi con quell’account oppure contatta l’assistenza.",
-    ebayDown: "eBay non risponde: sincronizzazione e ricollegamento sono sospesi.",
+    ebayDown:
+      "eBay non risponde: le ultime letture non sono riuscite. Puoi comunque riprovare o ricollegare il negozio.",
     ebayPaused:
       "Letture da eBay sospese per manutenzione: sincronizzazione e collegamento riprendono appena possibile.",
     requested: {
@@ -869,6 +870,7 @@ export const it = {
       templateIntro:
         "Quando eBay non riporta il Codice Fiscale, puoi copiare questo messaggio dall’ordine e inviarlo all’acquirente dai tuoi canali.",
       templateHint: "{ordine} viene sostituito con il numero dell’ordine.",
+      templateReset: "Ripristina predefinito",
       templateFailed: "Modello non salvato. Il testo scritto resta qui: riprova.",
       templateLanguage: "Lingua del modello",
       templateInvalid: "Scrivi il modello in entrambe le lingue, entro 2.000 caratteri.",

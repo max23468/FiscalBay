@@ -30,6 +30,8 @@ export async function orderSuggestions(
       COALESCE(target.buyer_user_id, target.buyer_eias_token) AS buyer_identity,
       o.id AS source_id, o.ebay_order_id, o.creation_time,
       ${storeNameSql("s")} AS store_name,
+      json_extract(o.buyer_json, '$.name') AS buyer_name,
+      json_extract(o.buyer_json, '$.shipTo.name') AS ship_to_name,
       t.identifier_type, t.issuing_country, t.value, t.source
     FROM targets target
     -- Identificativo immutabile della Order API o token eIAS di Trading: lo stesso acquirente
@@ -54,6 +56,8 @@ export async function orderSuggestions(
       ebay_order_id: string;
       creation_time: string;
       store_name: string;
+      buyer_name: string | null;
+      ship_to_name: string | null;
       identifier_type: string | null;
       issuing_country: string | null;
       value: string;
@@ -112,7 +116,7 @@ export async function orderSuggestions(
           value: row.value,
           quality: taxQuality(
             { type: row.identifier_type!, issuingCountry: row.issuing_country, value: row.value },
-            [],
+            [row.buyer_name, row.ship_to_name],
           ),
         },
         issuingCountry: row.issuing_country,

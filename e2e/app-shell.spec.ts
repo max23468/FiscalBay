@@ -1083,13 +1083,13 @@ test("stati coerenti: aggiornamento, eBay fermo e collegamento già usato", asyn
   await open(page);
 
   await chooseScenario(page, "eBay non risponde");
+  // L'avviso di errore eBay non blocca i tentativi manuali: Riprova e Ricollega restano attivi.
   await expect(
     page
       .getByRole("article", { name: "Ordine 19-62740-31885" })
       .getByRole("button", { name: "Riprova" }),
-  ).toBeDisabled();
-  // Anche il ricollegamento del consenso in scadenza chiama eBay e resta sospeso.
-  await expect(page.getByRole("button", { name: "Ricollega negozio" })).toBeDisabled();
+  ).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Ricollega negozio" })).toBeEnabled();
 
   await chooseScenario(page, "Primo accesso");
   // Il selettore cambia subito: attendere anche i dati dello scenario prima del collegamento.

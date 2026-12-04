@@ -47,8 +47,11 @@ const frozen = (env: Env) => env.SERVICE_FROZEN === "true";
 /** Attesa suggerita a browser e provider: i webhook rifiutati tornano con i loro tentativi. */
 const frozenRetrySeconds = 600;
 
-/** Ritardo massimo di Queues: un messaggio consegnato durante la sospensione torna dopo. */
-const frozenQueueDelaySeconds = 43_200;
+/**
+ * Ritardo di Queues durante la sospensione: allineato a Retry-After, così i lavori ripartono
+ * presto.
+ */
+const frozenQueueDelaySeconds = 600;
 
 const frozenPage = `<!doctype html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Manutenzione | FiscalBay</title></head>

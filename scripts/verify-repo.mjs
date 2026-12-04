@@ -62,15 +62,15 @@ const fixtureEmailDomains = new Set([
 const isDocumentation = (file) => file.endsWith(".md") || file.startsWith("docs/");
 const isAsset = (file) => /\.(?:svg|png|jpe?g|ico|webp|woff2?)$/u.test(file);
 
-/** Sigle di milestone, task e gate ammesse soltanto nella documentazione. */
+/** Sigle di task e gate ammesse soltanto nella documentazione. */
 export function checkPlanCodes(files) {
   const errors = [];
-  const code = /\b(?:M\d{1,2}(?:-\d{2})?|G-[A-Z]{3,})\b/u;
+  const code = /\b(?:M\d{1,2}-\d{2}|G-[A-Z]{3,})\b/u;
   for (const { path: file, text } of files) {
-    if (isDocumentation(file)) continue;
-    if (!appliedMigrationNames.has(file) && /(?:^|[/_.-])m\d{1,2}(?:[/_.-]|$)/iu.test(file))
+    if (isDocumentation(file) || isAsset(file)) continue;
+    if (!appliedMigrationNames.has(file) && /(?:^|[/_.-])m\d{1,2}-\d{2}(?:[/_.-]|$)/iu.test(file))
       errors.push(`${file}: sigla di piano nel nome del file`);
-    if (isAsset(file) || file === "pnpm-lock.yaml") continue;
+    if (file === "pnpm-lock.yaml") continue;
     for (const [index, line] of text.split("\n").entries()) {
       const match = line.match(code);
       if (match) errors.push(`${file}:${index + 1}: sigla di piano «${match[0]}»`);
@@ -260,15 +260,19 @@ export function checkSelfHostedRunners(files) {
 }
 
 /**
- * Impronte SHA-256 degli indirizzi degli account delle verifiche live, che restano nell'inventario
- * privato (AGENTS): il controllo li riconosce senza scriverli qui.
+ * Impronte SHA-256 fornite solo da ambiente privato (`PRIVATE_ADDRESS_HASHES`), mai pubblicate in
+ * chiaro nella repository pubblica.
  */
-const privateAddressHashes = new Set([
-  "b48ba865305b142dccb2743171b8b490611bef089390a98ea6ad2ce2abe8d2a0",
-]);
+const privateAddressHashes = new Set(
+  String(process.env.PRIVATE_ADDRESS_HASHES ?? "")
+    .split(",")
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => /^[0-9a-f]{64}$/u.test(entry)),
+);
 
 /** Nessun indirizzo degli account delle verifiche live in file, test, fixture o documenti. */
 export function checkPrivateAddresses(files, hashes = privateAddressHashes) {
+  if (!hashes.size) return [];
   const errors = [];
   for (const { path: file, text } of files)
     for (const [index, line] of text.split("\n").entries())
@@ -282,10 +286,11 @@ export function checkPrivateAddresses(files, hashes = privateAddressHashes) {
 const securityTxtNotice = 30;
 
 /**
- * `security.txt` ha contatto, indirizzo canonico e una scadenza entro un anno: una scadenza vicina
- * ferma il gate prima che il file diventi non valido per chi segnala una vulnerabilità.
+ * `security.txt` ha contatto, indirizzo canonico e una data `Expires` valida. Il controllo sulla
+ * vicinanza della scadenza (`checkExpiry`) resta al workflow pianificato `security.yml` per non
+ * rompere build deterministiche o `git bisect`.
  */
-export function checkSecurityTxt(files, now = new Date()) {
+export function checkSecurityTxt(files, now = new Date(), { checkExpiry = false } = {}) {
   const file = files.find(({ path: name }) => name === "public/.well-known/security.txt");
   if (!file) return ["public/.well-known/security.txt: file assente"];
   const field = (name) => file.text.match(new RegExp(`^${name}:\\s*(\\S+)\\s*$`, "mu"))?.[1];
@@ -295,9 +300,10 @@ export function checkSecurityTxt(files, now = new Date()) {
   const expires = Date.parse(field("Expires") ?? "");
   const day = 86_400_000;
   if (Number.isNaN(expires)) errors.push(`${file.path}: campo Expires assente o non valido`);
-  else if (expires - now.getTime() < securityTxtNotice * day)
+  else if (checkExpiry && expires - now.getTime() < securityTxtNotice * day)
     errors.push(`${file.path}: Expires entro ${securityTxtNotice} giorni, da rinnovare`);
-  else if (expires - now.getTime() > 366 * day) errors.push(`${file.path}: Expires oltre un anno`);
+  else if (checkExpiry && expires - now.getTime() > 366 * day)
+    errors.push(`${file.path}: Expires oltre un anno`);
   return errors;
 }
 
@@ -349,10 +355,16 @@ function readRepository(root) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const { values } = parseArgs({ options: { copy: { type: "boolean" } } });
+  const { values } = parseArgs({
+    options: { copy: { type: "boolean" }, "security-txt-expiry": { type: "boolean" } },
+  });
   const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
   const files = readRepository(root);
-  const selected = values.copy ? { "em dash": checkCopy } : checks;
+  const selected = values.copy
+    ? { "em dash": checkCopy }
+    : values["security-txt-expiry"]
+      ? { "security.txt": (list) => checkSecurityTxt(list, new Date(), { checkExpiry: true }) }
+      : checks;
   let failures = 0;
   for (const [name, check] of Object.entries(selected)) {
     const errors = check(files);

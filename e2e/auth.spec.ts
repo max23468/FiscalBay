@@ -919,19 +919,14 @@ for (const language of ["it", "en"] as const) {
   });
 }
 
-test("con i controlli già pronti il clic su Crea account invia subito il modulo", async ({
+test("con i controlli già pronti il clic su Crea account invia subito il modulo senza Turnstile", async ({
   page,
 }) => {
-  await page.route("**/turnstile/v0/api.js*", (route) =>
-    route.fulfill({
-      contentType: "text/javascript",
-      body: `window.turnstile = {
-        render(_, options) { this.options = options; return "widget"; },
-        execute() { this.options.callback("token-anticipato"); },
-        reset() {}, remove() {},
-      };`,
-    }),
-  );
+  const turnstileLoads: string[] = [];
+  await page.route("**/turnstile/v0/api.js*", (route) => {
+    turnstileLoads.push(route.request().url());
+    return route.fulfill({ contentType: "text/javascript", body: "" });
+  });
   const checks: unknown[] = [];
   await page.route("**/api/v1/password-check", async (route) => {
     checks.push(route.request().postDataJSON());
@@ -958,7 +953,8 @@ test("con i controlli già pronti il clic su Crea account invia subito il modulo
     (request) => request.method() === "POST" && new URL(request.url()).pathname === "/accesso",
   );
   await signUp.getByRole("button", { name: "Crea account", exact: true }).click();
-  expect((await sent).postData()).toContain("token-anticipato");
+  expect((await sent).postData()).toContain("intent=registrati");
+  expect(turnstileLoads).toEqual([]);
   expect(checks).toHaveLength(1);
 });
 

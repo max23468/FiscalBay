@@ -731,7 +731,6 @@ describe("prove browser invariate fra due commit", () => {
       const code = commit("app/a.ts", "export const a = 1;\n");
       process.chdir(directory);
       const docs = commit("docs/nota.md", "nota\n");
-      const fragment = commit("changes/voce.md", "# voce\n");
       const changelog = commit("CHANGELOG.md", "## [2.0.8]\n");
       const unitTest = commit("test/a.spec.ts", "// prova\n");
       const spec = commit("e2e/a.spec.ts", "// prova browser\n");
@@ -739,10 +738,12 @@ describe("prove browser invariate fra due commit", () => {
         spec.tree,
         unitTest.tree,
         changelog.tree,
-        fragment.tree,
         docs.tree,
         code.tree,
       ]);
+      // Un frammento di `changes/` può contenere Novità che entrano nel bundle e chiude l'elenco.
+      const fragment = commit("changes/voce.md", "# voce\n");
+      assert.deepEqual(certificationLineage(fragment.sha), [fragment.tree]);
       // Il limite vale anche sulla storia lunga, e un commit che conta chiude l'elenco.
       assert.deepEqual(certificationLineage(spec.sha, 2), [spec.tree, unitTest.tree]);
       for (const [file, text] of [
@@ -966,7 +967,7 @@ describe("esecuzione del classificatore", () => {
       const selected = classify("--browser");
       assert.match(selected.commands, /@pages-settings/u);
       assert.doesNotMatch(selected.commands, /@pages-stores/u);
-      // Un modulo server cambia soltanto ciò che Chromium proverebbe: i browser restano alla CI.
+      // Anche un modulo server esegue in locale le prove Chromium della propria area.
       mkdirSync(path.join(repo, "app/domain"), { recursive: true });
       writeFileSync(path.join(repo, "app/domain/stores.server.ts"), "export const load = 1;\n");
       writeFileSync(
@@ -978,8 +979,8 @@ describe("esecuzione del classificatore", () => {
       writeFileSync(path.join(repo, "app/domain/stores.server.ts"), "export const load = 2;\n");
       classify();
       const server = classify("--browser");
-      assert.equal(server.commands, "");
-      assert.match(server.output, /Prove browser lasciate alla CI/u);
+      assert.match(server.commands, /scripts\/browser-tests\.mjs/u);
+      assert.match(server.commands, /@pages-stores/u);
       // Un file che i test leggono fuori da `app/`, `workers/` e `test/` esegue l'intera suite.
       writeFileSync(path.join(repo, "package.json"), '{"name":"prova"}\n');
       assert.equal(classify().commands, `${version}verify:static:full\ntest`);

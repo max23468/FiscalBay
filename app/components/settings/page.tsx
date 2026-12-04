@@ -125,12 +125,13 @@ function settingsRoot(pathname: string) {
   return /^(.*\/impostazioni)(?:\/[^/]*)?$/u.exec(canonicalPath(pathname))?.[1] ?? pathname;
 }
 
-/** Campi modificabili del profilo; la ragione sociale soltanto per un'azienda. */
+/** Campi modificabili del profilo, incluso il tipo di account. */
 function profileFields(profile: AccountView["profile"]): Record<string, string> {
   return {
+    tipo: profile.accountType === "business" ? "azienda" : "privato",
     nome: profile.firstName,
     cognome: profile.lastName,
-    ...(profile.accountType === "business" ? { ragione_sociale: profile.companyName ?? "" } : {}),
+    ragione_sociale: profile.companyName ?? "",
   };
 }
 

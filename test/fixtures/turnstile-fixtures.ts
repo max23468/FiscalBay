@@ -44,12 +44,26 @@ beforeEach(() => {
   siteverify.answer = () => Response.json(testingKeyResult);
 });
 
-// Le prove non raggiungono Cloudflare; ogni altra richiesta resta a `fetch`, anche quando una
-// prova lo sostituisce con un proprio mock.
-const upstream = globalThis.fetch;
-globalThis.fetch = async (input, init) => {
-  const url = input instanceof Request ? input.url : String(input);
-  if (url !== siteverifyUrl) return upstream(input, init);
-  siteverify.requests.push(JSON.parse(String(init?.body)));
-  return siteverify.answer();
+const siteverifyHook = Symbol.for("fiscalbay.turnstile.siteverify");
+
+type HookedGlobal = typeof globalThis & {
+  [siteverifyHook]?: { handler: typeof siteverify; installed: boolean };
 };
+
+// Le prove non raggiungono Cloudflare; installato una sola volta per isolate così `isolate: false`
+// con `vi.resetModules()` non impila decine di wrapper annidati attorno a `globalThis.fetch`.
+const state = ((globalThis as HookedGlobal)[siteverifyHook] ??= {
+  handler: siteverify,
+  installed: false,
+});
+state.handler = siteverify;
+if (!state.installed) {
+  state.installed = true;
+  const upstream = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const url = input instanceof Request ? input.url : String(input);
+    if (url !== siteverifyUrl) return upstream(input, init);
+    state.handler.requests.push(JSON.parse(String(init?.body)));
+    return state.handler.answer();
+  };
+}

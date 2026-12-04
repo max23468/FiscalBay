@@ -6,8 +6,8 @@ name: Mutation
 on:
   # Pianificazione e avvio manuale leggono il workflow dal branch predefinito, `develop`.
   schedule:
-    # Lunedì 03:17 UTC: fuori dagli orari di lavoro e lontano dall'inizio dell'ora.
-    - cron: "17 3 * * 1"
+    # Domenica 01:17 UTC: separata dalla qualifica del lunedì alle 03:23 UTC, così non collidono.
+    - cron: "17 1 * * 0"
   workflow_dispatch:
     inputs:
       targets:
@@ -59,7 +59,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           # Soltanto la qualifica del candidato richiama il workflow con il commit atteso.
           MUTATION_QUALIFICATION: ${{ inputs.expected_sha != '' }}
-          MUTATION_CAMPAIGN: ${{ github.event.schedule == '17 3 * * 1' || github.event.schedule == '23 3 * * 1' }}
+          MUTATION_CAMPAIGN: ${{ github.event.schedule == '17 1 * * 0' || github.event.schedule == '23 3 * * 1' }}
         run: node scripts/mutation.mjs --matrix "${TARGETS}"
 
   mutation:

@@ -21,6 +21,7 @@ import { recordEmailChange } from "./domain/email-change.server";
 import { passkeyUserHandle, withPasskeyUser } from "./domain/passkey-user.server";
 import { registrationComplete, registrationStatus } from "./domain/registration.server";
 import { passkeyChangeBlock, recentSignIn } from "./domain/sessions.server";
+import { hasUserPasskeys } from "./domain/sign-in-methods.server";
 import { completeStoreLink } from "./domain/store-link.server";
 import { logFailure, tracePhase } from "./errors";
 import { localizedPath } from "./i18n";
@@ -54,7 +55,7 @@ const closedAuthPaths = new Set([
   ...closedEmailCodePaths.map((path) => `/api/auth${path}`),
 ]);
 // Registrazione con password, recupero della password e nuovo link di conferma passano soltanto
-// dai moduli dell'app, che verificano prima Turnstile: chiamati direttamente lo aggirerebbero.
+// dai moduli dell'app, che convalidano profilo, Termini e limiti prima di inoltrare ad Auth.
 const formOnlyPaths = new Set([
   "/api/auth/sign-up/email",
   "/api/auth/request-password-reset",
@@ -284,10 +285,16 @@ async function authResponse(request: Request, env: Env, admitted = false): Promi
     if (!session.user.emailVerified || !registrationComplete(status)) {
       return new Response(null, { status: 403 });
     }
-    // Una nuova passkey richiede un accesso recente. Per un admin, che con la passkey supera
-    // il secondo fattore, serve una sessione già confermata da passkey: password o email
-    // compromesse non bastano ad aggiungerne una.
-    if (passkeyChangeBlock(session)) return new Response(null, { status: 403 });
+    // Una nuova passkey richiede un accesso recente. Per un admin che ha già almeno una passkey
+    // serve una sessione confermata da passkey; se non ne ha ancora nessuna può registrare la
+    // prima con un accesso recente, evitando il blocco permanente dell'account admin.
+    const isAdmin = Boolean((session.user as { admin?: boolean | null }).admin);
+    const hasPasskeys =
+      !isAdmin
+      || pathname === "/api/auth/passkey/update-passkey"
+      || (await hasUserPasskeys(env.DB, session.user.id));
+    if (passkeyChangeBlock(session, new Date(), { hasPasskeys }))
+      return new Response(null, { status: 403 });
     if (!(await jsonBody(request, passkeyBody)).success) return new Response(null, { status: 400 });
     enrollingUser = session.user;
   }

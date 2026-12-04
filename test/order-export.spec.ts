@@ -199,6 +199,19 @@ it("con Pro crea l'XLSX con le colonne scelte; nel Free resta il CSV standard", 
     ["VRDGPP80A01H501X", "ebay-c", 5, 5],
   ]);
   expect(xml).toContain('<t xml:space="preserve">VRDGPP80A01H501X</t>');
+  const money = await xlsx(
+    await request("ordini=o-a", {
+      format: "xlsx",
+      rows: "order",
+      columns: "order,shippingCost,fees,ebayVat,refunds,net,total",
+    }),
+  );
+  // Gli importi numerici escono come numeri Excel, non stringhe.
+  expect(money.rows[1]?.[0]).toBe("ebay-a");
+  expect(money.rows[1]?.[money.rows[1].length - 1]).toBe(12.99);
+  for (const cell of money.rows[1]?.slice(1) ?? []) {
+    if (cell !== undefined && cell !== "") expect(typeof cell).toBe("number");
+  }
   // Con Premium anche il CSV segue le colonne scelte; una scelta non valida non crea il file.
   const { rows: csvRows } = await csv(await request("ordini=o-a", { columns: "total,order" }));
   expect(csvRows).toEqual([{ "Totale ordine": "12.99", "Numero ordine": "ebay-a" }]);

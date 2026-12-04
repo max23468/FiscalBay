@@ -181,11 +181,13 @@ async function main() {
       const narrowed = proof?.grep ? inventory(selectionFor(proof.grep)) : null;
       const summary = !proof
         ? ""
-        : narrowed?.length
-          ? `Prove browser già concluse nella run ${proof.run} su ${proof.commit.slice(0, 8)}: da allora si ripetono ${narrowed.length} prove su ${count}, quelle delle aree toccate sia dai cambi sia dalla PR (\`${proof.grep}\`).\n`
-          : `Prove browser già concluse nella run ${proof.run} su ${proof.commit.slice(0, 8)}: nessun cambio rilevante da allora.\n`;
-      if (proof && !narrowed?.length) result += "browser-reused=true\n";
-      else if (narrowed) {
+        : proof.reuse
+          ? `Prove browser già concluse nella run ${proof.run} su ${proof.commit.slice(0, 8)}: nessun cambio rilevante da allora.\n`
+          : narrowed?.length
+            ? `Prove browser già concluse nella run ${proof.run} su ${proof.commit.slice(0, 8)}: da allora si ripetono ${narrowed.length} prove su ${count}, quelle delle aree toccate sia dai cambi sia dalla PR (\`${proof.grep}\`).\n`
+            : `Prove browser già concluse nella run ${proof.run} su ${proof.commit.slice(0, 8)}: selezione ristretta vuota, si mantiene la selezione completa (${count} prove).\n`;
+      if (proof?.reuse) result += "browser-reused=true\n";
+      else if (narrowed?.length) {
         count = narrowed.length;
         matrix = browserShards(count);
         result += `browser-grep=${proof.grep}\n`;

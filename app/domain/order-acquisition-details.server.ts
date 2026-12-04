@@ -39,8 +39,8 @@ import { writableStore } from "./store-state.server";
  * singolo ordine rimanda la versione senza estenderlo all'esecuzione.
  */
 
-// Immagini lette per versione: sempre entro la quota di un negozio, così nessun ordine resta
-// in attesa per sempre. Le inserzioni oltre il limite restano senza immagine.
+// Immagini lette per turno per una singola versione: resta entro la quota di un turno, e se
+// restano altre inserzioni senza immagine vengono completate nei turni successivi.
 const maxImagesPerDetail = 8;
 // Attese dopo il primo, secondo, terzo e quarto errore del dettaglio; il quinto chiude la versione.
 const detailRetryMinutes = [15, 60, 240, 960];
@@ -369,7 +369,7 @@ async function prepareDetail(
   // dalla Listing API; senza Trading né nuovo consenso nessuna immagine nuova.
   const known = await knownImages(ctx, observation);
   const imageSource = sourcesOf(ctx).modern ? "listing" : sourcesOf(ctx).trading ? "trading" : null;
-  let listings =
+  const allMissing =
     !imageSource || (imageSource === "trading" && (await callLimited(ctx, "GetItem")))
       ? []
       : [
@@ -378,7 +378,9 @@ async function prepareDetail(
               item.legacyItemId && !known.has(item.legacyItemId) ? [item.legacyItemId] : [],
             ),
           ),
-        ].slice(0, maxImagesPerDetail);
+        ];
+  let listings = allMissing.slice(0, maxImagesPerDetail);
+  const moreImagesPending = allMissing.length > listings.length;
   if (
     imageSource === "trading"
     && listings.length
@@ -398,29 +400,32 @@ async function prepareDetail(
           (listing) => listing?.imageUrl ?? null,
         )
       : readItemImage(ctx.access, id);
-  const images = new Map([
-    ...known,
-    ...(await Promise.all(
-      listings.map(async (id) => {
-        const image = await readImage(id).catch(async (error: unknown) => {
-          // Un'immagine non disponibile non blocca l'ordine; credenziali e limite dell'origine
-          // fermano le letture, la quota `GetItem` esaurita sospende soltanto le immagini.
-          if (callLimit(error)) {
-            await recordRateLimit(
-              ctx.db,
-              limitKey(ctx.access.configuration.apiOrigin, "GetItem"),
-              error,
-              new Date(ctx.at),
-            );
-            return null;
-          }
-          if (stopsReads(error)) throw error;
+  const fetchedImages = await Promise.all(
+    listings.map(async (id) => {
+      const image = await readImage(id).catch(async (error: unknown) => {
+        // Un'immagine non disponibile non blocca l'ordine; credenziali e limite dell'origine
+        // fermano le letture, la quota `GetItem` esaurita sospende soltanto le immagini.
+        if (callLimit(error)) {
+          await recordRateLimit(
+            ctx.db,
+            limitKey(ctx.access.configuration.apiOrigin, "GetItem"),
+            error,
+            new Date(ctx.at),
+          );
           return null;
-        });
-        return [id, image] as const;
-      }),
-    )),
-  ]);
+        }
+        if (stopsReads(error)) throw error;
+        return null;
+      });
+      return [id, image] as const;
+    }),
+  );
+  // Se l'ordine ha più inserzioni del limite per turno e questo turno ha salvato almeno
+  // un'immagine nuova, rimanda il completamento al turno successivo invece di abbandonarle.
+  if (moreImagesPending && fetchedImages.some(([, image]) => image !== null)) {
+    deferredUntil = later(deferredUntil, ctx.at);
+  }
+  const images = new Map([...known, ...fetchedImages]);
   observation = {
     ...observation,
     items: observation.items.map((item) => {

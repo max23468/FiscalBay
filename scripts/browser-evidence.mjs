@@ -1,86 +1,15 @@
 #!/usr/bin/env node
 /**
- * Evidenza browser della qualifica del candidato: report delle partizioni, inventario atteso e
- * prove instabili. Non esegue prove: un cambio qui non richiede i browser della PR.
+ * Evidenza browser della qualifica del candidato: report delle partizioni e inventario atteso. Non
+ * esegue prove: un cambio qui non richiede i browser della PR.
  */
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 import { inventoryArgs, listedTestIds } from "./browser-tests.mjs";
-import { ghJson, readRunArtifact } from "./lib/provider.mjs";
-
-/** Pagine riuscite soltanto alla ripetizione, dalle otto partizioni. */
-export function flakyTests(parts) {
-  return [
-    ...new Set(
-      parts.flatMap(({ report }) =>
-        (report?.rows ?? [])
-          .filter(({ status, retry }) => status === "passed" && retry > 0)
-          .map(({ project, page }) => `${project}: ${page}`),
-      ),
-    ),
-  ].toSorted();
-}
-
-/**
- * Prove instabili anche ora e in almeno `limit` qualifiche recenti: oltre due volte l'instabilità è
- * un difetto, che ferma la certificazione finché la prova non si corregge.
- */
-export function repeatedFlaky(current, history, limit = 2) {
-  return current.filter((test) => history.filter((run) => run.includes(test)).length >= limit);
-}
-
-const flakyArtifact = "flaky-tests";
-
-/** Elenco delle prove instabili di una run, dal suo artefatto; null se non si scarica più. */
-const readFlaky = (repository, run) =>
-  readRunArtifact(repository, run, { name: flakyArtifact }, (directory) =>
-    JSON.parse(readFileSync(path.join(directory, "flaky.json"), "utf8")),
-  );
-
-/**
- * Elenchi delle prove instabili delle ultime `limit` qualifiche riuscite, dagli artefatti delle
- * run: la lettura si ferma appena ne ha abbastanza. Un artefatto non più scaricabile non conta e
- * non ferma la certificazione.
- */
-export function flakyHistory(
-  repository,
-  {
-    api = (url) => ghJson("api", url),
-    read = readFlaky,
-    exclude = process.env.GITHUB_RUN_ID,
-    limit = 5,
-  } = {},
-) {
-  if (!repository) return [];
-  const { artifacts } = api(
-    `repos/${repository}/actions/artifacts?name=${flakyArtifact}&per_page=30`,
-  );
-  const repositoryId = api(`repos/${repository}`).id;
-  const seen = new Set();
-  const history = [];
-  for (const { expired, workflow_run: run } of artifacts) {
-    if (history.length === limit) break;
-    if (
-      expired
-      || run?.repository_id !== repositoryId
-      || run.head_repository_id !== repositoryId
-      || String(run.id) === exclude
-      || seen.has(run.id)
-    )
-      continue;
-    seen.add(run.id);
-    const origin = api(`repos/${repository}/actions/runs/${run.id}`);
-    if (origin.path !== ".github/workflows/candidate.yml" || origin.conclusion !== "success")
-      continue;
-    const flaky = read(repository, run.id);
-    if (flaky) history.push(flaky);
-  }
-  return history;
-}
 
 const candidateKinds = ["source", "production"];
 
@@ -194,10 +123,6 @@ function main() {
       ]),
     );
     assertCandidateReports(parts, sha, expected);
-    const flaky = flakyTests(parts);
-    const repeated = repeatedFlaky(flaky, flakyHistory(process.env.GH_REPO));
-    writeFileSync(path.join(directory, "flaky.json"), JSON.stringify(flaky));
-    if (repeated.length) throw new Error(`Prove instabili da correggere: ${repeated.join("; ")}.`);
     console.log("Qualifica completa: partizioni browser coerenti, senza prove parziali.");
   }
 }

@@ -155,7 +155,7 @@ function main() {
       const fromPull =
         !verified
         && kind === "build"
-        && process.env.EVENT === "push"
+        && (process.env.EVENT === "push" || process.env.EVENT === "workflow_dispatch")
         && run.event === "pull_request"
         && pullRequestBuildOrigin({
           candidate,

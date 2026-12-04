@@ -7,9 +7,12 @@ import { logFailure } from "./errors";
 export async function settle<T>(
   read: () => Promise<T>,
   confirmed: (value: T) => boolean,
-  { timeoutMs = 3_000, intervalMs = 750 } = {},
+  { timeoutMs = 3_000, intervalMs = 750, delayFirst = false } = {},
 ): Promise<T> {
   const deadline = performance.now() + timeoutMs;
+  if (delayFirst && performance.now() + intervalMs < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+  }
   let value = await read();
   while (!confirmed(value) && performance.now() + intervalMs < deadline) {
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
@@ -18,13 +21,16 @@ export async function settle<T>(
   return value;
 }
 
-/** Conferma di un elenco: una lettura non riuscita lascia la pagina com'è e resta nei log. */
+/**
+ * Conferma di un elenco: attende un intervallo prima della prima rilettura per non duplicare il
+ * loader.
+ */
 export function settleList<T>(
   request: Request,
   read: () => Promise<T[]>,
   confirmed: (value: T[]) => boolean,
 ) {
-  return settle(read, confirmed).catch((error: unknown) => {
+  return settle(read, confirmed, { delayFirst: true }).catch((error: unknown) => {
     // Una richiesta interrotta dal browser non è un errore da registrare.
     logFailure({ request, error, operation: "route" });
     return [];

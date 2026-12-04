@@ -1,5 +1,5 @@
 import { KeyRound } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { useFetcher } from "react-router";
 
 import { useFetcherResult } from "~/components/action";
@@ -21,6 +21,65 @@ import { loadPasskeyClient } from "../../account/passkey";
 import { passkeyFailure, type PasskeyFailure } from "../../account/passkey-error";
 import type { SignInMethods } from "../../domain/sign-in-methods.server";
 import type { ConfirmResult } from "../../security-actions.server";
+
+function resolvePasskeyNotice(
+  passkeyError: PasskeyFailure | null,
+  result: ConfirmResult | undefined,
+  submitted: "password" | "passkey" | null,
+  errors: Record<PasskeyFailure, string>,
+): string | null {
+  if (passkeyError) return errors[passkeyError];
+  if (result?.ok === false && submitted === "passkey" && !result.switched)
+    return result.notice ?? null;
+  return null;
+}
+
+function ConfirmPasswordForm({
+  id,
+  label,
+  confirmLabel,
+  notice,
+  pending,
+  onSubmit,
+}: {
+  id: string;
+  label: string;
+  confirmLabel: string;
+  notice: string | null;
+  pending: boolean;
+  onSubmit: (password: string) => void;
+}) {
+  return (
+    <form
+      className="grid gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        onSubmit(String(new FormData(event.currentTarget).get("password") ?? ""));
+      }}
+    >
+      <FieldLabel htmlFor={`${id}-password`}>{label}</FieldLabel>
+      <Input
+        id={`${id}-password`}
+        name="password"
+        type="password"
+        autoComplete="current-password"
+        required
+        autoFocus
+        aria-invalid={notice !== null || undefined}
+        aria-describedby={notice !== null ? `${id}-error` : undefined}
+      />
+      {notice ? (
+        <FieldError id={`${id}-error`} role="alert">
+          {notice}
+        </FieldError>
+      ) : null}
+      <Button type="submit" size="sm" className="w-fit" pending={pending}>
+        {confirmLabel}
+      </Button>
+    </form>
+  );
+}
 
 /**
  * Conferma dell'identità sul posto, quando l'ultimo accesso è più vecchio di 24 ore: password o
@@ -54,16 +113,16 @@ export function ConfirmIdentity({
   const [passkeyError, setPasskeyError] = useState<PasskeyFailure | null>(null);
   const [pending, setPending] = useState(false);
   // Metodo dell'ultimo invio: `pending` torna falso prima che arrivi l'esito.
-  const submitted = useRef<"password" | "passkey" | null>(null);
+  const [submitted, setSubmitted] = useState<"password" | "passkey" | null>(null);
   const id = useId();
   const result = fetcher.state === "idle" ? fetcher.data : undefined;
   useFetcherResult(fetcher, (confirmed) => {
     if (confirmed.ok) onConfirmed();
-    // Una passkey di un altro account ha aperto la sua sessione: la pagina si rilegge.
-    else if (submitted.current === "passkey") window.location.reload();
+    // Solo se una passkey di un altro account ha davvero aperto la sua sessione la pagina si rilegge.
+    else if (confirmed.switched) window.location.reload();
   });
   const submit = (method: "password" | "passkey", fields: Record<string, string>) => {
-    submitted.current = method;
+    setSubmitted(method);
     void fetcher.submit(
       { intent: "conferma-accesso", metodo: method, ...fields },
       { method: "post", action: actionPath },
@@ -71,6 +130,8 @@ export function ConfirmIdentity({
   };
   const password = methods.accounts.password && !passkeyOnly;
   const passkey = methods.passkeys.length > 0;
+  const passkeyNotice = resolvePasskeyNotice(passkeyError, result, submitted, t.passkeyErrors);
+  const passwordNotice = result?.ok === false ? (result.notice ?? null) : null;
   const confirmWithPasskey = async () => {
     setPasskeyError(null);
     setPending(true);
@@ -101,35 +162,14 @@ export function ConfirmIdentity({
           <AlertDialogDescription>{body}</AlertDialogDescription>
         </AlertDialogHeader>
         {password ? (
-          <form
-            className="grid gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              const value = String(new FormData(event.currentTarget).get("password") ?? "");
-              submit("password", { password: value });
-            }}
-          >
-            <FieldLabel htmlFor={`${id}-password`}>{t.password}</FieldLabel>
-            <Input
-              id={`${id}-password`}
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              autoFocus
-              aria-invalid={result?.ok === false || undefined}
-              aria-describedby={result?.ok === false ? `${id}-error` : undefined}
-            />
-            {result?.ok === false ? (
-              <FieldError id={`${id}-error`} role="alert">
-                {result.notice}
-              </FieldError>
-            ) : null}
-            <Button type="submit" size="sm" className="w-fit" pending={fetcher.state !== "idle"}>
-              {t.confirm}
-            </Button>
-          </form>
+          <ConfirmPasswordForm
+            id={id}
+            label={t.password}
+            confirmLabel={t.confirm}
+            notice={passwordNotice}
+            pending={fetcher.state !== "idle"}
+            onSubmit={(value) => submit("password", { password: value })}
+          />
         ) : null}
         {passkey ? (
           <div className="grid gap-2">
@@ -145,9 +185,7 @@ export function ConfirmIdentity({
               <KeyRound aria-hidden="true" data-icon="inline-start" />
               {t.confirmPasskey}
             </Button>
-            {passkeyError ? (
-              <FieldError role="alert">{t.passkeyErrors[passkeyError]}</FieldError>
-            ) : null}
+            {passkeyNotice ? <FieldError role="alert">{passkeyNotice}</FieldError> : null}
           </div>
         ) : null}
         {passkeyOnly ? null : (

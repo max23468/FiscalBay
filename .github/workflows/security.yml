@@ -45,6 +45,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm audit signatures
 
+      - name: Scadenza security.txt
+        if: ${{ !cancelled() }}
+        run: node scripts/verify-repo.mjs --security-txt-expiry
+
       # Il repository è pubblico: regole effettive e protezione si leggono con il token del run.
       - name: Protezione di develop e main
         if: ${{ !cancelled() }}
@@ -74,9 +78,10 @@ jobs:
           exit "$failed"
 
       # Gli alert di secret scanning non sono leggibili dal token del run: serve un token con
-      # grana fine, in sola lettura sugli alert di questo repository.
+      # grana fine, in sola lettura sugli alert di questo repository. Sulle PR gli alert GitHub
+      # riflettono ancora `develop`, quindi il controllo gira su schedule e dispatch.
       - name: Alert aperti
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         env:
           GH_TOKEN: ${{ secrets.SECURITY_READ_TOKEN }}
         run: |

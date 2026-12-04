@@ -222,7 +222,7 @@ function OrdersList({
   const { t } = useCopy();
   const location = useLocation();
   const navigate = useNavigate();
-  const ebayDown = !!ebayDownNotice(data);
+  const ebayDown = Boolean(ebayDownNotice(data)?.maintenance);
   const { freshHref } = data;
   // L'esportazione riceve l'intero contesto dell'elenco; la selezione, se c'è, prevale.
   // L'istantanea mostrata dà lo stesso conteggio dell'elenco, anche prima che l'indirizzo la
@@ -403,7 +403,7 @@ export function OrdersPage({
           <OrderSheet
             detail={detail ?? null}
             account={data.account}
-            ebayDown={!!ebayDownNotice(data)}
+            ebayDown={Boolean(ebayDownNotice(data)?.maintenance)}
             templates={data.messageTemplates}
             confirmUnlock={data.confirmUnlock}
             unlock={unlock}

@@ -231,7 +231,7 @@ export async function requestStoreSync(
   env: Env,
   userId: string | null,
   storeId: string,
-  options: { reimport?: boolean } = {},
+  options: { reimport?: boolean; beforeEnqueue?: () => Promise<void> } = {},
   now = new Date(),
 ): Promise<SyncRequestResult> {
   const at = now.toISOString();
@@ -276,7 +276,9 @@ export async function requestStoreSync(
       .bind(storeId, store.granted_at, at)
       .run();
   }
+  if (options.beforeEnqueue) await options.beforeEnqueue();
   if (!store.calls) return "suspended";
+  if (!ebayEnvironmentAvailable(env, store.ebay_environment)) return "invalid";
   const apiOrigin = ebayConfiguration(env, store.ebay_environment).apiOrigin;
   if ((await rateLimitWait(env.DB, apiOrigin, now)) > 0) return "limited";
   if (request.requested_at !== at) return "merged";
@@ -432,21 +434,30 @@ export async function requestOrderRead(
   if (!state) return "not_found";
   if (state.fiscalState !== "error") return "invalid";
   const order = { id: orderId, storeId: state.storeId };
-  const requested = await requestStoreSync(env, userId, order.storeId, {}, now);
-  if (requested === "not_found" || requested === "invalid") return requested;
-  await env.DB.batch([
-    env.DB.prepare(
-      `UPDATE order_source_refs SET detail_for = NULL, detail_attempts = 0,
-              detail_retry_at = NULL, detail_error = NULL
-        WHERE order_id = ?1 AND store_id = ?2 AND source = 'fulfillment'`,
-    ).bind(order.id, order.storeId),
-    env.DB.prepare(
-      `UPDATE sync_state SET trading_cursor = NULL, trading_end = NULL, trading_page = NULL,
-              trading_total = NULL, commitment_next = NULL, commitment_until = NULL
-        WHERE store_id = ?2 AND history_from IS NOT NULL
-          AND NOT EXISTS (SELECT 1 FROM order_source_refs
-                           WHERE order_id = ?1 AND source = 'fulfillment')`,
-    ).bind(order.id, order.storeId),
-  ]);
-  return requested;
+  // Azzera lo stato del dettaglio solo dopo aver verificato il negozio e prima di inviare il
+  // messaggio in coda, evitando race condition con il consumer della coda.
+  return requestStoreSync(
+    env,
+    userId,
+    order.storeId,
+    {
+      beforeEnqueue: async () => {
+        await env.DB.batch([
+          env.DB.prepare(
+            `UPDATE order_source_refs SET detail_for = NULL, detail_attempts = 0,
+                    detail_retry_at = NULL, detail_error = NULL
+              WHERE order_id = ?1 AND store_id = ?2 AND source = 'fulfillment'`,
+          ).bind(order.id, order.storeId),
+          env.DB.prepare(
+            `UPDATE sync_state SET trading_cursor = NULL, trading_end = NULL, trading_page = NULL,
+                    trading_total = NULL, commitment_next = NULL, commitment_until = NULL
+              WHERE store_id = ?2 AND history_from IS NOT NULL
+                AND NOT EXISTS (SELECT 1 FROM order_source_refs
+                                 WHERE order_id = ?1 AND source = 'fulfillment')`,
+          ).bind(order.id, order.storeId),
+        ]);
+      },
+    },
+    now,
+  );
 }

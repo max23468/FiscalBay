@@ -101,7 +101,7 @@ function ReconnectNotice({
         {children}
         <ReconnectButton
           store={store}
-          ebayDown={ebayDownFor(data, store)}
+          ebayDown={Boolean(data.ebayMaintenance)}
           connectHref={data.connectHref}
           prominent
         />
@@ -162,7 +162,7 @@ function StoreDetail({ store, data }: { store: StoreView; data: StoresPageData }
       <NotificationsSection store={store} settings={data.notificationSettings} />
       <StoreActions
         store={store}
-        ebayDown={ebayDownFor(data, store)}
+        ebayDown={Boolean(data.ebayMaintenance)}
         connectHref={data.connectHref}
         renewsAlone={
           !!data.subscriptionRenews

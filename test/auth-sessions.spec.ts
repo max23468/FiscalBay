@@ -489,10 +489,21 @@ describe("Sessioni, revoche e area admin", () => {
     expect(await admin(user.cookie)).toBe(404);
 
     await env.DB.prepare('UPDATE "user" SET "admin" = 1 WHERE id = ?').bind(user.id).run();
-    // Password, anche appena inserita, non basta: serve la conferma con passkey.
+    // Password, anche appena inserita, non basta per /admin: serve la conferma con passkey.
     expect(await admin(user.cookie)).toBe("verify");
+    // Un admin senza ancora alcuna passkey può registrare la prima con un accesso recente (evita deadlock).
+    expect((await jsonRequest("passkey/generate-register-options", user.cookie)).status).toBe(200);
+    expect(await security(user.cookie)).toMatchObject({
+      page: { security: { recent: true, passkeyRestriction: null } },
+    });
+    // Una volta registrata almeno una passkey, aggiungerne un'altra richiede una sessione confermata da passkey.
+    await env.DB.prepare(
+      `INSERT INTO "passkey" ("id", "publicKey", "userId", "credentialID", "counter", "deviceType", "backedUp")
+       VALUES ('pk-admin-1', 'synthetic', ?, 'pk-admin-1', 0, 'singleDevice', 0)`,
+    )
+      .bind(user.id)
+      .run();
     expect((await jsonRequest("passkey/generate-register-options", user.cookie)).status).toBe(403);
-    // La home indica il passaggio giusto: accedere con passkey, non un accesso qualsiasi.
     expect(await security(user.cookie)).toMatchObject({
       page: {
         security: {

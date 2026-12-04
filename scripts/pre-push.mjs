@@ -13,12 +13,12 @@ const zero = /^0+$/u;
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const lines = (text) => text.split("\n").filter(Boolean);
 
-/** File cambiati dai commit spinti; per un branch nuovo, da dove si stacca da `origin/develop`. */
+/** File cambiati dai commit spinti; salta i tag e, per un branch nuovo, parte da `origin/develop`. */
 export function changedFiles(input, run = git) {
   const files = new Set();
   for (const line of lines(input)) {
-    const [, localSha, , remoteSha] = line.split(" ");
-    if (!localSha || zero.test(localSha)) continue;
+    const [localRef, localSha, , remoteSha] = line.split(" ");
+    if (!localSha || zero.test(localSha) || localRef?.startsWith("refs/tags/")) continue;
     const base =
       remoteSha && !zero.test(remoteSha)
         ? remoteSha
@@ -35,13 +35,16 @@ const typed = /\.(?:[cm]?tsx?)$|^(?:tsconfig.*\.json|package\.json)$/u;
 
 if (process.argv[1]?.endsWith("pre-push.mjs")) {
   const started = Date.now();
-  const files = changedFiles(readFileSync(0, "utf8")).filter((file) => existsSync(file));
+  const dirty = new Set(lines(git("diff", "--name-only", "HEAD")));
+  const files = changedFiles(readFileSync(0, "utf8")).filter(
+    (file) => existsSync(file) && !dirty.has(file),
+  );
   const toFormat = files.filter((file) => formatted.test(file));
   const toLint = files.filter((file) => linted.test(file));
   const steps = [
     ...(toFormat.length ? [["oxfmt", ["--check", ...toFormat]]] : []),
     ...(toLint.length ? [["oxlint", toLint]] : []),
-    ...(files.some((file) => typed.test(file)) ? [["tsc", ["-b"]]] : []),
+    ...(files.some((file) => typed.test(file)) && !dirty.size ? [["tsc", ["-b"]]] : []),
   ];
   for (const [tool, args] of steps) {
     const { status } = spawnSync("pnpm", ["-s", "exec", tool, ...args], { stdio: "inherit" });

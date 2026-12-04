@@ -14,7 +14,8 @@ concurrency:
 
 on:
   schedule:
-    - cron: "11 * * * *"
+    # Riserva ogni 6 ore (la CI avvia già il candidato a ogni merge) e qualifica completa il lunedì.
+    - cron: "11 */6 * * *"
     - cron: "23 3 * * 1"
   workflow_dispatch:
     inputs:

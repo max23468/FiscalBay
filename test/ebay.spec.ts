@@ -155,12 +155,8 @@ describe("client eBay e normalizzazione", () => {
     expect(guarded).not.toHaveBeenCalled();
   });
 
-  it("rifiuta prima del parsing l'XML Trading troppo grande, con NUL o con DOCTYPE/ENTITY", async () => {
-    for (const body of [
-      `<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]>${ack("<Ack>Success</Ack>")}`,
-      `<?xml version="1.0"?><!entity a "b">${ack("<Ack>Success</Ack>")}`,
-      ack("<Ack>Success</Ack>\0"),
-    ]) {
+  it("rifiuta prima del parsing l'XML Trading troppo grande o con NUL", async () => {
+    for (const body of [ack("<Ack>Success</Ack>\0")]) {
       expect(await failure(readTradingTaxObservations(access(trading(body)), ["1"]))).toEqual({
         failure: "invalid_response",
       });

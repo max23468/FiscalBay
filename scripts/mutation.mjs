@@ -126,7 +126,8 @@ export function mutationConcurrency(configured, cpu = availableParallelism(), me
   return Math.max(1, Math.min(configured, cpu, Math.floor(memory / (4 * 1024 ** 3))));
 }
 
-const accepted = new Set(["Killed", "Ignored"]);
+// Stryker considera `Timeout` un mutante catturato (es. ciclo infinito introdotto dalla mutazione).
+const accepted = new Set(["Killed", "Timeout", "Ignored"]);
 
 /** Mutanti che fanno fallire la prova, dal report JSON di Stryker. */
 export function evaluate(report) {
@@ -683,10 +684,8 @@ async function writeIncrementalBase(output) {
 }
 
 /**
- * Moduli critici che la PR prova: quelli con il sorgente cambiato e quelli importati direttamente
- * da un test cambiato, perché un test indebolito lascia vivo un mutante anche su righe invariate. I
- * moduli raggiunti soltanto attraverso altri import restano al candidato e alla campagna: ogni
- * modulo in più costa la prova iniziale dell'intera suite che lo copre.
+ * Moduli critici che la PR prova: quelli con il sorgente cambiato e quelli raggiunti (anche
+ * indirettamente) da un test cambiato, perché un test indebolito può lasciare vivo un mutante.
  */
 export function prTargets(changed, files) {
   const present = new Set(files.map(({ path: file }) => file));
@@ -696,8 +695,17 @@ export function prTargets(changed, files) {
   );
   if (tests.length) {
     const graph = importGraph(files, /^(?:app|workers|test)\/.+\.tsx?$/u);
-    for (const test of tests)
-      for (const file of graph.get(test) ?? []) if (criticalModule(file)) targets.add(file);
+    for (const test of tests) {
+      const visited = new Set([test]);
+      const queue = [...(graph.get(test) ?? [])];
+      while (queue.length) {
+        const file = queue.pop();
+        if (visited.has(file)) continue;
+        visited.add(file);
+        if (criticalModule(file)) targets.add(file);
+        queue.push(...(graph.get(file) ?? []));
+      }
+    }
   }
   return [...targets].toSorted();
 }

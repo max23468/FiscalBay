@@ -358,7 +358,6 @@ function AccessForms({
   const values = remembered?.values;
   const signUp = useFieldErrors(t.validation);
   const signUpCheck = usePasswordCheck((input) => signUp.reject(input, t.leakedPassword));
-  const registration = useTurnstile(turnstileActions.signUp);
   const openingSent = useRef(false);
   const reportOpening = useEffectEvent(() => {
     if (initialTab !== "registrati" || !signupOpening || remembered || openingSent.current) return;
@@ -404,14 +403,11 @@ function AccessForms({
           method="post"
           action={formAction}
           {...signUp.form}
-          // La verifica parte al primo campo toccato e il controllo della password all'uscita
-          // dal campo: all'invio gli esiti sono di solito già pronti.
-          onFocus={registration.prepare}
+          // Il controllo della password parte all'uscita dal campo: all'invio è di solito già pronto.
           onBlur={signUpCheck.prepare}
           onSubmit={(event) => {
             if (!signUp.check(event)) return;
             signUpCheck.submit(event);
-            registration.submit(event);
           }}
         >
           <FieldGroup>
@@ -437,7 +433,6 @@ function AccessForms({
               v={signUp}
               values={remembered?.tab === "registrati" ? values : undefined}
             />
-            {registration.field}
             <PlanChoiceField />
             <Button type="submit" name="intent" value="registrati" className="w-full">
               {t.signUp}
