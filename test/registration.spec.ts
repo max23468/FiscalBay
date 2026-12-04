@@ -45,7 +45,7 @@ import {
   pagePath,
 } from "./fixtures/route-fixtures";
 import { beginStoreLink, storeLinkSessions } from "./fixtures/store-link-fixtures";
-import { siteverify, testToken } from "./fixtures/turnstile-fixtures";
+import { siteverify, testToken, testingKeyResult } from "./fixtures/turnstile-fixtures";
 
 beforeEach(resetDatabase);
 afterEach(() => {
@@ -404,14 +404,12 @@ describe("registrazione e verifica del contatto", () => {
     expect(link.headers.get("location")).toBe("/app/ordini?negozio=accesso");
     expect(await storeLinkSessions()).toBe(0);
 
-    // Il nuovo link passa dalla verifica Turnstile, come la registrazione.
-    const unchecked = await accessForm(
+    // L'utente già autenticato può richiedere un nuovo link di verifica senza Turnstile.
+    const resent = await accessForm(
       "/accesso",
       { intent: "verifica", [turnstileField]: "" },
       cookie,
     );
-    expect(unchecked.headers.get("location")).toBe("/app/ordini?accesso=verifica-non-riuscita");
-    const resent = await accessForm("/accesso", { intent: "verifica" }, cookie);
     expect(resent.headers.get("location")).toBe("/app/ordini?accesso=verifica-inviata");
 
     // Il link di conferma apre la sessione verificata.
@@ -771,7 +769,8 @@ describe("registrazione e verifica del contatto", () => {
       const limited = await submit(signUp);
       expect(limited.status).toBe(429);
       expect((await accessError(limited)).key).toBe("troppi-tentativi");
-      expect(siteverify.requests).toHaveLength(6);
+      // La registrazione non chiama Turnstile: restano le 3 verifiche del recupero password.
+      expect(siteverify.requests).toHaveLength(3);
     } finally {
       Object.assign(env, { APP_ORIGIN: previous });
     }
@@ -1024,61 +1023,28 @@ describe("Turnstile sugli ingressi pubblici", () => {
   });
   afterEach(() => send.mockRestore());
 
-  it("registra con il token del modulo verificato da Siteverify con la chiave dell'ambiente", async () => {
-    expect((await codePage(await signUp())).tab).toBe("conferma");
-    expect(siteverify.requests).toEqual([
-      { secret: env.TURNSTILE_SECRET_KEY, response: testToken },
-    ]);
+  it("la registrazione non viene mai bloccata da Turnstile, anche senza token o con Siteverify giù", async () => {
+    siteverify.answer = () => new Response(null, { status: 503 });
+    expect((await codePage(await signUp({ [turnstileField]: "" }))).tab).toBe("conferma");
+    expect(siteverify.requests).toEqual([]);
     expect(await created()).not.toBeNull();
   });
 
-  it.each([
-    ["assente", { [turnstileField]: "" }, null, 400, "verifica-non-riuscita"],
-    [
-      "scaduto o già usato",
-      {},
-      { success: false, "error-codes": ["timeout-or-duplicate"] },
-      400,
-      "verifica-non-riuscita",
-    ],
-    [
-      "di un altro hostname",
-      {},
-      { success: true, hostname: "fiscalbay.it", action: "sign-up" },
-      400,
-      "verifica-non-riuscita",
-    ],
-    ["con Siteverify indisponibile", {}, 503, 503, "verifica-non-disponibile"],
-  ] as const)(
-    "rifiuta la registrazione con token %s, senza account né email",
-    async (_, fields, answer, status, key) => {
-      if (answer !== null)
-        siteverify.answer = () =>
-          typeof answer === "number"
-            ? new Response(null, { status: answer })
-            : Response.json(answer);
-      const error = await accessError(await signUp(fields));
-      // I dati tornano per riprovare, senza password né token.
-      expect(error).toMatchObject({ status, key, tab: "registrati", values: { email } });
-      expect(error.values).not.toHaveProperty("password");
-      expect(error.values).not.toHaveProperty(turnstileField);
-      expect(siteverify.requests).toHaveLength(answer === null ? 0 : 1);
-      expect(await created()).toBeNull();
-      expect(send).not.toHaveBeenCalled();
-    },
-  );
-
-  it("chiede la verifica al recupero della password, non all'accesso con Google o eBay", async () => {
+  it("sul recupero password degrada senza bloccare se manca il token o Siteverify è giù, ma rifiuta token falsi", async () => {
     const recovery = (fields: Record<string, string> = {}) =>
       accessForm("/accesso", { intent: "recupera-password", email, ...fields });
+    // Token assente (es. ad-blocker) o Siteverify non disponibile: prosegue senza bloccare.
     expect((await recovery({ [turnstileField]: "" })).headers.get("location")).toBe(
-      "/accesso?accesso=verifica-non-riuscita",
+      "/accesso?accesso=recupero-inviato",
     );
     siteverify.answer = () => Response.json({}, { status: 500 });
+    expect((await recovery()).headers.get("location")).toBe("/accesso?accesso=recupero-inviato");
+    // Token presente ma esplicitamente rifiutato da Siteverify: bloccato.
+    siteverify.answer = () =>
+      Response.json({ success: false, "error-codes": ["invalid-input-response"] });
     expect((await recovery()).headers.get("location")).toBe(
-      "/accesso?accesso=verifica-non-disponibile",
+      "/accesso?accesso=verifica-non-riuscita",
     );
-    expect(send).not.toHaveBeenCalled();
 
     siteverify.requests.length = 0;
     for (const intent of ["google", "ebay"]) {
@@ -1087,7 +1053,7 @@ describe("Turnstile sugli ingressi pubblici", () => {
     expect(siteverify.requests).toEqual([]);
   });
 
-  it("chiede la verifica all'accesso con password soltanto dopo tre errori dallo stesso IP", async () => {
+  it("all'accesso con password attiva la sfida dopo tre errori ma non blocca senza token", async () => {
     const from = (ip: string) => ({ "cf-connecting-ip": ip });
     const attempt = (fields: Record<string, string> = {}) =>
       routeResponse(signIn, "/accesso", {
@@ -1103,20 +1069,20 @@ describe("Turnstile sugli ingressi pubblici", () => {
     expect(
       await routeData(loadAccess, "/accesso", { headers: from("198.51.100.31") }),
     ).toMatchObject({ challenge: false });
-    // Senza token il modulo si ferma prima di Auth; con il token verificato l'accesso prosegue.
-    expect(await accessError(await attempt())).toMatchObject({
+    // Senza token degrada senza bloccare; un token invalido inviato viene rifiutato.
+    expect(await accessError(await attempt())).toMatchObject({ status: 400, key: "errore" });
+    siteverify.answer = () =>
+      Response.json({ success: false, "error-codes": ["invalid-input-response"] });
+    expect(await accessError(await attempt({ [turnstileField]: testToken }))).toMatchObject({
       status: 400,
       key: "verifica-non-riuscita",
       tab: "accedi",
       values: { email },
     });
-    expect(siteverify.requests).toEqual([]);
+    siteverify.answer = () => Response.json(testingKeyResult);
     expect(await accessError(await attempt({ [turnstileField]: testToken }))).toMatchObject({
       key: "errore",
     });
-    expect(siteverify.requests).toEqual([
-      { secret: env.TURNSTILE_SECRET_KEY, response: testToken, remoteip: "198.51.100.30" },
-    ]);
     // Senza IP, come nelle prove locali, il contatore non esiste.
     expect(await routeData(loadAccess, "/accesso")).toMatchObject({ challenge: false });
   });

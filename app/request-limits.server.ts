@@ -8,14 +8,26 @@ const limiters = {
   challenges: "REQUEST_LIMIT_CHALLENGES",
 } as const satisfies Record<RequestLimit, keyof Env>;
 
-/** Un indirizzo IPv6 conta per la sua rete /64, che un singolo client controlla per intero. */
+/**
+ * Chiave IP normalizzata per il rate limiting: gli indirizzi IPv6 vengono ricondotti alla loro rete
+ * /64 in forma canonica; gli IPv4 mappati in IPv6 (`::ffff:a.b.c.d`) usano l'indirizzo IPv4 invece
+ * di collassare tutti nello stesso bucket `0:0:0:0::/64`.
+ */
 export function clientKey(ip: string): string {
-  if (!ip.includes(":")) return ip;
-  const [head, tail = ""] = ip.split("::");
-  const left = head ? head.split(":") : [];
-  const right = tail ? tail.split(":") : [];
-  const groups = [...left, ...Array(8 - left.length - right.length).fill("0"), ...right];
-  return `${groups.slice(0, 4).join(":")}::/64`;
+  const trimmed = ip.trim().toLowerCase();
+  if (!trimmed.includes(":")) return trimmed;
+  const v4Mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/u.exec(trimmed);
+  if (v4Mapped) return v4Mapped[1]!;
+  const halves = trimmed.split("::");
+  if (halves.length > 2) return trimmed;
+  const left = halves[0] ? halves[0].split(":") : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+  const missing = 8 - left.length - right.length;
+  if (missing < 0 || (halves.length === 1 && missing !== 0)) return trimmed;
+  const groups = [...left, ...Array<string>(missing).fill("0"), ...right];
+  if (!groups.every((group) => /^[0-9a-f]{1,4}$/u.test(group))) return trimmed;
+  const prefix = groups.slice(0, 4).map((group) => group.replace(/^0+(?=.)/u, ""));
+  return `${prefix.join(":")}::/64`;
 }
 
 /**

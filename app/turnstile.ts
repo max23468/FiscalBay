@@ -1,14 +1,12 @@
 /**
- * Verifica anti-automazione Turnstile (§29) degli invii che mandano un'email o una richiesta al
- * supporto, e dell'accesso con password dopo alcuni tentativi falliti. L'azione distingue il
+ * Verifica anti-automazione Turnstile non bloccante per il recupero password, il reinvio del codice
+ * non autenticato e l'accesso con password dopo diversi tentativi falliti. L'azione distingue il
  * modulo: Siteverify la restituisce e il server la confronta.
  */
 export const turnstileActions = {
   signIn: "sign-in",
-  signUp: "sign-up",
   passwordReset: "password-reset",
   emailLink: "email-link",
-  support: "support",
 } as const;
 
 export type TurnstileAction = (typeof turnstileActions)[keyof typeof turnstileActions];

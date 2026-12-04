@@ -286,13 +286,11 @@ export async function* exportOrderPages(
   });
   yield page;
   const last = page.at(-1)!;
-  // Stryker disable ConditionalExpression,EqualityOperator,BlockStatement,ObjectLiteral: una condizione vera o una posizione vuota fanno ripartire la lettura senza fine e Stryker la conta come Timeout; la prova con 320 ordini nello stesso istante verifica che ogni pagina si legga una volta.
   if (page.length === maxListedOrders)
     yield* exportOrderPages(db, userId, ebayEnvironment, now, {
       ...filter,
       criteria: { ...filter.criteria, after: { creationTime: last.creationTime, id: last.id } },
     });
-  // Stryker restore ConditionalExpression,EqualityOperator,BlockStatement,ObjectLiteral
 }
 
 /**
@@ -332,17 +330,27 @@ export function exportCsvStream(
   });
 }
 
+const numericExportColumns = new Set<ExportColumn>([
+  "quantity",
+  "itemTotal",
+  "shippingCost",
+  "fees",
+  "ebayVat",
+  "refunds",
+  "net",
+  "total",
+]);
+
 /**
  * Tipo della colonna nel file XLSX: importi e quantità sono numeri, date e ore valori di data,
  * tutto il resto testo, compresi Codice Fiscale, Partita IVA, SKU, CAP e telefono.
  */
 function cellType(column: ExportColumn): XlsxCell["type"] {
-  return column === "quantity" || column === "itemTotal" || column === "total"
+  return numericExportColumns.has(column)
     ? "number"
     : column === "date" || column === "checkedAt" || column === "updatedAt"
       ? "date"
-      : // Stryker disable next-line StringLiteral: un tipo diverso da numero e data vale già come testo.
-        "text";
+      : "text";
 }
 
 /** Larghezza della colonna nel foglio: il nome intero, più spazio per i testi lunghi. */

@@ -13,7 +13,7 @@ import {
   getAuthoritativeSessionFromCtx,
   getOAuthState,
 } from "better-auth/api";
-import { emailOTP, genericOAuth, haveIBeenPwned, lastLoginMethod } from "better-auth/plugins";
+import { emailOTP, genericOAuth, lastLoginMethod } from "better-auth/plugins";
 import { z } from "zod";
 
 import {
@@ -50,8 +50,7 @@ declare global {
 }
 
 // La dashboard riceve gli eventi da `runInBackground`, che senza `waitUntil` Workers può
-// interrompere dopo la risposta. `advanced.backgroundTasks` sposterebbe in background anche
-// le email, oggi attese perché un invio fallito arrivi all'utente.
+// interrompere dopo la risposta.
 const durableBackground: BetterAuthPlugin = {
   id: "durable-background",
   init() {
@@ -61,6 +60,72 @@ const durableBackground: BetterAuthPlugin = {
   },
 };
 
+const hibpTimeoutMs = 3_000;
+
+/**
+ * Controlla se la password compare in Have I Been Pwned inviando solo i primi 5 caratteri del suo
+ * SHA-1. In caso di timeout, errore di rete o risposta non valida degrada in modo non bloccante
+ * (fail-open) per non impedire mai registrazioni o cambi password.
+ */
+async function isPasswordCompromised(password: string): Promise<boolean> {
+  try {
+    const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(password));
+    const hash = [...new Uint8Array(digest)]
+      .map((byte) => byte.toString(16).padStart(2, "0"))
+      .join("")
+      .toUpperCase();
+    const response = await fetch(`https://api.pwnedpasswords.com/range/${hash.slice(0, 5)}`, {
+      headers: { "Add-Padding": "true", "User-Agent": "FiscalBay Password Checker" },
+      signal: AbortSignal.timeout(hibpTimeoutMs),
+    });
+    if (!response.ok) {
+      logFailure({ error: new Error(`hibp_http_${response.status}`), operation: "sign_in" });
+      return false;
+    }
+    const prefix = `${hash.slice(5)}:`;
+    for (const line of (await response.text()).split(/\r?\n/u)) {
+      if (!line.toUpperCase().startsWith(prefix)) continue;
+      const count = Number(line.slice(prefix.length));
+      return Number.isSafeInteger(count) && count > 0;
+    }
+    return false;
+  } catch (error) {
+    logFailure({ error, operation: "sign_in" });
+    return false;
+  }
+}
+
+function pwnedPasswordPlugin(enabled: boolean): BetterAuthPlugin {
+  return {
+    id: "have-i-been-pwned",
+    hooks: {
+      before: [
+        {
+          matcher: (ctx) =>
+            enabled && (ctx.path === "/sign-up/email" || ctx.path === "/reset-password"),
+          handler: createAuthMiddleware(async (ctx) => {
+            const body = ctx.body as { password?: unknown; newPassword?: unknown } | undefined;
+            const candidate = ctx.path === "/sign-up/email" ? body?.password : body?.newPassword;
+            if (
+              typeof candidate !== "string"
+              || candidate.length < minPasswordLength
+              || candidate.length > maxPasswordLength
+            )
+              return;
+            if (await isPasswordCompromised(candidate)) {
+              throw new APIError("BAD_REQUEST", {
+                code: "PASSWORD_COMPROMISED",
+                message:
+                  "The password you entered has been compromised. Please choose a different password.",
+              });
+            }
+          }),
+        },
+      ],
+    },
+  };
+}
+
 // Con `commerce.identity.readonly` eBay restituisce l'email soltanto per gli account business.
 const ebayIdentitySchema = z.object({
   userId: z.string().min(1),
@@ -68,8 +133,9 @@ const ebayIdentitySchema = z.object({
   businessAccount: z.object({ email: z.email().optional() }).optional(),
 });
 
-/** Dominio delle email di cui Google è autorevole oltre ai domini Workspace. */
+/** Domini delle email di cui Google è autorevole oltre ai domini Workspace. */
 export const gmailDomain = "gmail.com";
+const gmailDomains = new Set([gmailDomain, "googlemail.com"]);
 
 // Richieste in cui una passkey ha superato la verifica dell'utente sul dispositivo: la
 // sessione creata dalla stessa richiesta lo registra. La richiesta resta in memoria solo
@@ -78,12 +144,26 @@ const userVerifiedRequests = new WeakSet<Request>();
 
 function requireRegistrationApproval(env: Env, email: string) {
   if (env.REGISTRATION_MODE === "open") return;
-  // Un elenco assente, vuoto o non valido chiude le nuove registrazioni.
+  // Analizza ogni voce singolarmente: un refuso in un indirizzo non annulla l'intero elenco.
   let emails: string[] | undefined;
   try {
-    emails = z
-      .array(z.string().trim().pipe(z.email()))
-      .parse(JSON.parse(env.REGISTRATION_ALLOWED_EMAILS));
+    const parsed: unknown = JSON.parse(env.REGISTRATION_ALLOWED_EMAILS);
+    if (Array.isArray(parsed)) {
+      const emailSchema = z.string().trim().pipe(z.email());
+      let invalidCount = 0;
+      emails = [];
+      for (const entry of parsed) {
+        const result = emailSchema.safeParse(entry);
+        if (result.success) emails.push(result.data);
+        else invalidCount += 1;
+      }
+      if (invalidCount > 0) {
+        logFailure({
+          error: new Error(`registration_allowed_emails_invalid_entries:${invalidCount}`),
+          operation: "sign_in",
+        });
+      }
+    }
   } catch {
     // Non registrare il contenuto della configurazione privata.
   }
@@ -441,12 +521,9 @@ function authPlugins(env: Env, appOrigin: URL): BetterAuthPlugin[] {
       disableSignUp: true,
       sendVerificationOTP: async () => {},
     }),
-    // Una nuova password si confronta con Have I Been Pwned, che riceve soltanto i primi cinque
-    // caratteri del suo SHA-1. Attivo sui domini HTTPS: le prove locali non escono in rete.
-    haveIBeenPwned({
-      enabled: appOrigin.protocol === "https:",
-      paths: ["/sign-up/email", "/reset-password"],
-    }),
+    // Una nuova password si confronta con Have I Been Pwned (solo i primi 5 caratteri dello
+    // SHA-1), in modalità non bloccante se il servizio esterno non risponde. Attivo su HTTPS.
+    pwnedPasswordPlugin(appOrigin.protocol === "https:"),
     // Solo nel cookie del browser, senza campo nel database: la pagina di accesso evidenzia il
     // metodo usato l'ultima volta su questo dispositivo.
     lastLoginMethod({ cookieName: lastLoginMethodCookie, storeInDatabase: false }),
@@ -578,13 +655,15 @@ export function createAuthOptions(env: Env): BetterAuthOptions {
       google: {
         clientId: env.GOOGLE_CLIENT_ID,
         clientSecret: env.GOOGLE_CLIENT_SECRET,
-        // Google è autorevole solo per Gmail e per i domini Workspace (`hd`): per gli altri
-        // indirizzi chiediamo la nostra conferma e non colleghiamo per email.
-        mapProfileToUser: (profile) => ({
-          emailVerified:
-            profile.email_verified
-            && (profile.email.toLowerCase().endsWith(`@${gmailDomain}`) || Boolean(profile.hd)),
-        }),
+        // Google è autorevole per Gmail (`gmail.com`, `googlemail.com`) e i domini Workspace (`hd`):
+        // per gli altri indirizzi chiediamo la nostra conferma e non colleghiamo per email.
+        mapProfileToUser: (profile) => {
+          const domain = profile.email.toLowerCase().split("@")[1] ?? "";
+          return {
+            emailVerified:
+              profile.email_verified && (gmailDomains.has(domain) || Boolean(profile.hd)),
+          };
+        },
       },
     },
     plugins: authPlugins(env, appOrigin),

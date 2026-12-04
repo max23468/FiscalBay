@@ -40,15 +40,16 @@ export function useDraft<T extends Record<string, string>>(stored: T, intent: st
       setDraft(stored);
     }
   }
-  /** Invia la bozza senza spazi agli estremi, insieme ai campi fissi dell'azione. */
+  /** Invia la bozza senza spazi agli estremi, insieme agli eventuali campi espliciti. */
   const submit = (fields: Record<string, string> = {}) => {
-    const next = Object.fromEntries(
+    const trimmed = Object.fromEntries(
       Object.entries(draft).map(([key, value]) => [key, value.trim()]),
     ) as T;
+    const next = { ...trimmed, ...fields } as T;
     setDraft(next);
     setBase((current) => ({ ...current, submitted: next }));
     setFailed(false);
-    action.run(intent, { ...fields, ...next });
+    action.run(intent, next);
   };
   const state: SaveState = action.pending
     ? "saving"

@@ -54,8 +54,11 @@ import { sandboxAvailable } from "../integrations/ebay/environment.server";
 import { describeRequest, measure } from "../observability.server";
 import { ordersNotices } from "../orders/notices.server";
 import {
+  afterParam,
+  formatAfterCursor,
   listCriteria,
   maxListedOrders,
+  parseAfterCursor,
   snapshotCursor,
   snapshotParam,
   type OrderCriteria,
@@ -153,7 +156,10 @@ async function readOrders({ request, params }: Route.LoaderArgs) {
   );
   // Con «Non pagato» anche dettaglio e conferma leggono gli acquisti non pagati (D180).
   const provisional = criteria.payment === "unpaid";
-  // «Carica altri» amplia la pagina letta dal server, entro il massimo di una richiesta.
+  // «Carica altri» amplia la pagina letta dal server; oltre `maxListedOrders` avanza con cursore
+  // lato server (`dopo`) senza alcun blocco rigido sugli ordini più vecchi.
+  const after = parseAfterCursor(query.get(afterParam));
+  const pageCriteria: OrderCriteria = after ? { ...criteria, after } : criteria;
   const shown = Math.min(
     Math.max(Math.trunc(Number(query.get(pagesParam))) || 1, 1),
     Math.floor(maxListedOrders / ordersPageSize),
@@ -166,7 +172,7 @@ async function readOrders({ request, params }: Route.LoaderArgs) {
         ids ? ids.length : shown * ordersPageSize,
         ebayEnvironment,
         now,
-        ids ? { ids, provisional } : { criteria },
+        ids ? { ids, provisional } : { criteria: pageCriteria },
       ),
     ).then((orders) => orders.map(orderView));
   const count = (counted: OrderCriteria) =>
@@ -185,17 +191,19 @@ async function readOrders({ request, params }: Route.LoaderArgs) {
       .toSorted((a, b) => a.lastSyncAt!.localeCompare(b.lastSyncAt!))
       .at(-1) ?? linked[0];
   const lastSync = latest?.lastSyncAt ?? undefined;
-  const [orders, total, incoming, facets, detailOrders, marketing] = await Promise.all([
-    verified ? read() : [],
-    count(criteria),
-    opened ? count(arrived) : 0,
-    verified
-      ? measure("d1", "orders", () => visibleOrderFacets(env.DB, userId, ebayEnvironment, now))
-      : { total: 0, locked: false },
-    verified && requested ? read([requested]) : [],
-    // La proposta del consenso arriva a primi passi conclusi, cioè dopo la prima lettura.
-    verified && lastSync !== undefined && marketingProposal(env.DB, userId),
-  ]);
+  const [orders, total, remainingAfterCursor, incoming, facets, detailOrders, marketing] =
+    await Promise.all([
+      verified ? read() : [],
+      count(criteria),
+      after ? count(pageCriteria) : Promise.resolve<number | null>(null),
+      opened ? count(arrived) : 0,
+      verified
+        ? measure("d1", "orders", () => visibleOrderFacets(env.DB, userId, ebayEnvironment, now))
+        : { total: 0, locked: false },
+      verified && requested ? read([requested]) : [],
+      // La proposta del consenso arriva a primi passi conclusi, cioè dopo la prima lettura.
+      verified && lastSync !== undefined && marketingProposal(env.DB, userId),
+    ]);
   // Entrano da soli soltanto i nuovi ordini che stanno tutti sopra il primo mostrato: uno
   // recuperato dallo storico si inserirebbe fra quelli già letti e resta all'indicatore.
   const top = orders[0];
@@ -214,19 +222,26 @@ async function readOrders({ request, params }: Route.LoaderArgs) {
   }
   const path = localizedPath(language, ordersPath);
   const cursor = snapshotCursor(snapshot);
+  const pageTotal = remainingAfterCursor ?? total;
+  const more = pageTotal > orders.length;
   const next = new URLSearchParams(query);
-  next.set(pagesParam, String(shown + 1));
+  if (shown * ordersPageSize >= maxListedOrders && orders.length > 0) {
+    next.set(afterParam, formatAfterCursor(orders.at(-1)!));
+    next.delete(pagesParam);
+  } else {
+    next.set(pagesParam, String(shown + 1));
+  }
   next.set(snapshotParam, cursor);
-  // I nuovi ordini entrano con una nuova istantanea, conservando le pagine già caricate.
+  // I nuovi ordini entrano con una nuova istantanea, tornando all'inizio della lista.
   const fresh = new URLSearchParams(query);
   fresh.delete(snapshotParam);
-  const more = total > orders.length;
+  fresh.delete(afterParam);
   const page = {
     orders,
     total,
     snapshot: cursor,
-    nextHref: more && shown * ordersPageSize < maxListedOrders ? `${path}?${next}` : null,
-    limited: more && shown * ordersPageSize >= maxListedOrders,
+    nextHref: more ? `${path}?${next}` : null,
+    limited: false,
     incoming,
     freshHref: incoming > 0 ? `${path}${fresh.size ? `?${fresh}` : ""}` : null,
     incomingAtTop,

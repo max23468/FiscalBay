@@ -725,6 +725,7 @@ export async function runAdminAction(
   request: Request,
   actor: string,
   language: Language,
+  options?: { bearer?: boolean },
 ): Promise<AdminActionResult | ReturnType<typeof data>> {
   // Un corpo che non è un modulo vale come modulo vuoto: un'operazione sconosciuta.
   const form = await request.formData().catch(() => new FormData());
@@ -749,11 +750,15 @@ export async function runAdminAction(
     await audit(await formTarget(intent, field), outcome);
     return data({ ok: false, notice: t.common.invalid }, { status: 400 });
   };
-  try {
-    assertSameOrigin(request);
-  } catch (error) {
-    await audit(await formTarget(intent, field), "foreign_origin");
-    throw error;
+  // Il controllo CSRF (`Origin`) serve solo per le sessioni browser con cookie, non per le chiamate
+  // autenticate con token Bearer esplicito.
+  if (!options?.bearer) {
+    try {
+      assertSameOrigin(request);
+    } catch (error) {
+      await audit(await formTarget(intent, field), "foreign_origin");
+      throw error;
+    }
   }
   const action = Object.hasOwn(adminActions, intent) ? adminActions[intent] : undefined;
   if (action?.needsReason && !reason.success) return reject("reason_required");

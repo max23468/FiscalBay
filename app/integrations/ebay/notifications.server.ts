@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { ApplicationError } from "../../errors";
 import type { EbayEnvironment } from "../../view-models";
-import { upstreamJson } from "../http.server";
+import { UpstreamError, upstreamJson } from "../http.server";
 import { applicationToken, ebayConfiguration } from "./environment.server";
 
 const identifier = z.string().min(1).max(256);
@@ -22,7 +22,7 @@ const headerSchema = z.object({
 });
 const notificationFields = { notificationId: identifier, eventDate: z.iso.datetime() };
 const metadata = <Topic extends string>(topic: Topic) =>
-  z.object({ topic: z.literal(topic), schemaVersion: z.literal("1.0") });
+  z.object({ topic: z.literal(topic), schemaVersion: z.string().regex(/^1\.\d+$/u) });
 const orderConfirmationSchema = z.object({
   metadata: metadata("ORDER_CONFIRMATION"),
   notification: z.object({
@@ -85,8 +85,8 @@ const marketplaceAccountDeletionSchema = z.object({
     ...notificationFields,
     data: z.object({
       userId: identifier,
-      eiasToken: identifier.optional(),
-      username: identifier.optional(),
+      eiasToken: identifier.optional().catch(undefined),
+      username: identifier.optional().catch(undefined),
     }),
   }),
 });
@@ -104,11 +104,13 @@ const notificationSchema = z.union([
 
 export type EbayNotification = z.infer<typeof notificationSchema>;
 
-// Cache e budget limitati per isolate: un header non autenticato non può far crescere
-// la memoria o provocare recuperi illimitati di chiavi. Nessun URL arriva dal payload.
+// Cache e budget limitati per isolate: le ricerche di chiave sono contate per origine, così
+// poche sonde da un singolo IP non possono bloccare le consegne legittime di eBay.
 const keys = new Map<string, { key: string; digest: "sha1" | "sha256" | null; until: number }>();
-let windowStart = 0;
-let lookups = 0;
+const missingKeys = new Map<string, number>();
+const originKeyLookups = new Map<string, { start: number; count: number }>();
+const lookupsPerOriginPerMinute = 10;
+const missingKeyTtlMs = 300_000;
 
 export class NotificationLimit extends Error {}
 
@@ -152,6 +154,7 @@ export async function verifyEbayNotification(
   ebayEnvironment: EbayEnvironment,
   fetcher: typeof fetch,
   now: number,
+  origin = "",
 ): Promise<EbayNotification> {
   let header: z.infer<typeof headerSchema>;
   try {
@@ -161,22 +164,39 @@ export async function verifyEbayNotification(
   }
   const configuration = ebayConfiguration(env, ebayEnvironment);
   const cacheId = `${configuration.clientId}:${ebayEnvironment}:${header.kid}`;
+  const missingUntil = missingKeys.get(cacheId);
+  if (missingUntil && missingUntil > now) throw new NotificationRejected("header");
   let publicKey = keys.get(cacheId);
   if (!publicKey || publicKey.until <= now) {
-    if (now - windowStart >= 60_000) {
-      windowStart = now;
-      lookups = 0;
+    let bucket = originKeyLookups.get(origin);
+    if (!bucket || now - bucket.start >= 60_000) {
+      originKeyLookups.delete(origin);
+      if (originKeyLookups.size >= trackedOrigins)
+        originKeyLookups.delete(originKeyLookups.keys().next().value!);
+      bucket = { start: now, count: 0 };
+      originKeyLookups.set(origin, bucket);
     }
-    if (lookups >= 10) throw new NotificationLimit();
-    lookups += 1;
-    const token = await applicationToken(configuration, fetcher);
-    const key = await upstreamJson(
-      fetcher,
-      `${configuration.apiOrigin}/commerce/notification/v1/public_key/${encodeURIComponent(header.kid)}`,
-      z.object({ key: z.string().min(1).max(4096), digest: digestSchema.optional() }),
-      { headers: { authorization: `Bearer ${token}` } },
-      { maxBytes: 8192 },
-    );
+    if (bucket.count >= lookupsPerOriginPerMinute) throw new NotificationLimit();
+    bucket.count += 1;
+    const token = await applicationToken(configuration, fetcher, {}, undefined, now);
+    let key: { key: string; digest?: "sha1" | "sha256" };
+    try {
+      key = await upstreamJson(
+        fetcher,
+        `${configuration.apiOrigin}/commerce/notification/v1/public_key/${encodeURIComponent(header.kid)}`,
+        z.object({ key: z.string().min(1).max(4096), digest: digestSchema.optional() }),
+        { headers: { authorization: `Bearer ${token}` } },
+        { maxBytes: 8192 },
+      );
+    } catch (error) {
+      if (error instanceof UpstreamError && error.failure === "rejected") {
+        if (missingKeys.size >= 200) missingKeys.delete(missingKeys.keys().next().value!);
+        missingKeys.set(cacheId, now + missingKeyTtlMs);
+        throw new NotificationRejected("header");
+      }
+      throw error;
+    }
+    missingKeys.delete(cacheId);
     publicKey = {
       key: key.key
         .replace("-----BEGIN PUBLIC KEY-----", "-----BEGIN PUBLIC KEY-----\n")

@@ -1,5 +1,5 @@
 import { environmentParam } from "../app-links";
-import { maxListedOrders, snapshotParam, type OrderTally } from "./order-criteria";
+import { afterParam, maxListedOrders, snapshotParam, type OrderTally } from "./order-criteria";
 import { pagesParam } from "./order-list";
 
 /**
@@ -103,6 +103,7 @@ export function exportScope(query: URLSearchParams): ExportScope | null {
   }
   const criteria = new URLSearchParams(query);
   criteria.delete(pagesParam);
+  criteria.delete(afterParam);
   return criteria.size ? { kind: "filtered", criteria } : null;
 }
 

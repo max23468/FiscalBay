@@ -136,37 +136,49 @@ export function lineMutationJob(name) {
 
 /**
  * File che non fanno ripetere la mutation di nessun modulo: documenti, frammenti, prove browser,
- * script e workflow, compresi gli strumenti della mutation, manifest e lockfile, stili e immagini.
- * Strumenti e dipendenze li prova la campagna settimanale completa (D317).
+ * stili e immagini. Le configurazioni di Stryker/Vitest e gli script della mutation invalidano il
+ * riuso.
  */
 export const mutationNeutral = (file) =>
-  /\.md$|^docs\/|^changes\/|^e2e\/|^public\/|^scripts\/|^\.github\/|\.(?:css|svg|png|jpe?g|webp|avif|ico)$/u.test(
+  (/\.md$|^docs\/|^changes\/|^e2e\/|^public\/|^\.github\/|\.(?:css|svg|png|jpe?g|webp|avif|ico)$/u.test(
     file,
   )
-  || /^(?:package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|stryker\.config\.json|vitest.*\.config\.ts)$/u.test(
-    file,
-  );
+    || (/^scripts\//u.test(file) && !/^scripts\/mutation/u.test(file)))
+  && !/^stryker\.config\.json$|^vitest.*\.config\.ts$/u.test(file);
+
+function testReaches(test, target, graph) {
+  const visited = new Set([test]);
+  const queue = [...(graph.get(test) ?? [])];
+  while (queue.length) {
+    const file = queue.pop();
+    if (file === target) return true;
+    if (visited.has(file)) continue;
+    visited.add(file);
+    queue.push(...(graph.get(file) ?? []));
+  }
+  return false;
+}
 
 /**
  * File cambiati diversi dai sorgenti che lasciano valida la prova di `target`. Una prova che lo
- * importa vale invariata se è in `added`, cioè cambiata soltanto con prove aggiunte: una prova in
- * più può uccidere altri mutanti, mai farne sopravvivere uno già ucciso.
+ * raggiunge (anche indirettamente) vale invariata solo se è in `added`, cioè cambiata soltanto con
+ * prove aggiunte.
  */
 function otherFilesUnaffected(changed, target, graph, added = new Set()) {
   return changed.every((file) => {
     if (/^(?:app|workers)\/.+\.tsx?$/u.test(file)) return true;
     if (/^test\/.+\.(?:spec|unit)\.ts$/u.test(file))
-      return added.has(file) || !graph.get(file)?.has(target);
+      return added.has(file) || !testReaches(file, target, graph);
     return mutationNeutral(file);
   });
 }
 
 /**
- * Righe aggiunte che valgono per ogni prova del file, e quindi possono cambiare quelle esistenti:
- * hook, mock e stub globali, preparazione degli scenari.
+ * Righe aggiunte che valgono per ogni prova del file o possono saltarne alcune: hook, mock e stub
+ * globali, preparazione degli scenari, `.only` / `.skip`.
  */
 const sharedSetup =
-  /\b(?:beforeEach|beforeAll|afterEach|afterAll|setupScenarios)\b|\bvi\.(?:mock|doMock|hoisted|stubGlobal|stubEnv|useFakeTimers|setSystemTime)\b/u;
+  /\b(?:beforeEach|beforeAll|afterEach|afterAll|setupScenarios)\b|\bvi\.(?:mock|doMock|hoisted|stubGlobal|stubEnv|useFakeTimers|setSystemTime)\b|\.(?:only|skip)\b/u;
 
 /**
  * File di prova cambiati soltanto con prove aggiunte, dai file di un confronto dell'API di GitHub:

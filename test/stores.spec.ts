@@ -770,7 +770,8 @@ it("scollegamento ed eliminazione tolgono prima la sottoscrizione agli ordini eB
     store: deleting.storeId,
     conferma: "venditore",
   });
-  expect(calls).toEqual(released);
+  // Nella seconda chiamata nello stesso isolate il token applicazione è già in cache.
+  expect(calls).toEqual(released.slice(1));
   expect(await count("ebay_store_credentials")).toBe(0);
 });
 
@@ -901,7 +902,7 @@ it("chiede letture e reimportazione dalla schermata con l'esito della richiesta"
   }
 });
 
-it("aggiorna il profilo minimo senza cambiare il tipo di account", async () => {
+it("aggiorna il profilo minimo, incluso il tipo di account", async () => {
   const seller = await verifiedSession("profilo@example.invalid");
   // Il vecchio indirizzo del profilo porta alla categoria Account delle Impostazioni.
   for (const [path, target] of [
@@ -962,8 +963,8 @@ it("aggiorna il profilo minimo senza cambiare il tipo di account", async () => {
   expect(await profileOf(seller.userId)).toEqual({
     first_name: "Nuovo",
     last_name: "Nome",
-    account_type: "private",
-    company_name: null,
+    account_type: "business",
+    company_name: "Ditta",
   });
   const user = await env.DB.prepare('SELECT name FROM "user" WHERE id = ?')
     .bind(seller.userId)

@@ -110,6 +110,7 @@ beforeEach(() => {
   sqlite.exec(`CREATE TABLE account_email_changes (
     user_id TEXT PRIMARY KEY, current_email TEXT, new_email TEXT, stage TEXT, expires_at TEXT
   )`);
+  sqlite.exec('CREATE TABLE "passkey" (id TEXT PRIMARY KEY, "userId" TEXT NOT NULL)');
   // La SQL del modulo viene eseguita realmente: soglie, finestre e pulizia non sono simulate.
   limiters = fakeRateLimiters();
   environment = {
@@ -121,7 +122,7 @@ beforeEach(() => {
         return {
           bind(...values: Array<string | number>) {
             return {
-              first: async () => statement.get(...values),
+              first: async () => statement.get(...values) ?? null,
               run: async () => statement.run(...values),
             };
           },
@@ -223,6 +224,8 @@ describe("confine HTTP Auth", () => {
       const url = `/api/auth/passkey/${path}`;
       services.session.mockResolvedValue(null);
       expect((await handle(url)).status).toBe(401);
+      // Admin con almeno una passkey registrata richiede una sessione confermata da passkey.
+      sqlite.exec("INSERT OR REPLACE INTO \"passkey\" (id, \"userId\") VALUES ('pk-1', 'member')");
       for (const condition of ["email", "profile", "terms", "fresh", "admin"]) {
         const session = member({
           emailVerified: condition !== "email",
@@ -235,6 +238,13 @@ describe("confine HTTP Auth", () => {
           termsAccepted: condition !== "terms",
         });
         expect((await handle(url)).status).toBe(403);
+      }
+      // Admin senza ancora alcuna passkey può registrare la prima con un accesso recente.
+      if (path !== "update-passkey") {
+        sqlite.exec('DELETE FROM "passkey"');
+        services.session.mockResolvedValue(member({ admin: true }));
+        services.registration.mockResolvedValue({ profile: true, termsAccepted: true });
+        expect((await handle(url)).status).toBe(202);
       }
       services.session.mockResolvedValue(member());
       services.registration.mockResolvedValue({ profile: true, termsAccepted: true });
@@ -767,12 +777,18 @@ describe("limiti dei tentativi", () => {
 
   it("raggruppa anche IPv6 completi e con compressione iniziale o interna", async () => {
     await attempt("/sign-in/email", "2001:db8:abcd:1234:0:0:0:1");
+    await attempt("/sign-in/email", "2001:0db8:abcd:1234::9");
     await attempt("/sign-in/email", "2001::db8:abcd:1234:0:0:1");
     await attempt("/sign-in/email", "::db8:abcd:1234:0:0:1");
+    await attempt("/sign-in/email", "::ffff:192.0.2.1");
+    await attempt("/sign-in/email", "a:b:c:d:e:f:1:2:3::4");
     expect(limiters.REQUEST_LIMIT_ATTEMPTS.keys).toEqual([
+      "auth/sign-in/email|2001:db8:abcd:1234::/64",
       "auth/sign-in/email|2001:db8:abcd:1234::/64",
       "auth/sign-in/email|2001:0:db8:abcd::/64",
       "auth/sign-in/email|0:0:db8:abcd::/64",
+      "auth/sign-in/email|192.0.2.1",
+      "auth/sign-in/email|a:b:c:d:e:f:1:2:3::4",
     ]);
   });
 

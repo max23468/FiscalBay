@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { useRouteLoaderData } from "react-router";
 
 import { useCopy, useLinks } from "~/components/copy-context";
-import { FieldError } from "~/components/ui/field";
 
 import { turnstileField, turnstileScript, type TurnstileAction } from "../turnstile";
 
@@ -18,6 +17,9 @@ declare global {
     turnstile?: TurnstileApi;
   }
 }
+
+/** Attesa massima lato client prima di inviare il modulo senza bloccare l'utente. */
+const clientTimeoutMs = 4_000;
 
 let loading: Promise<TurnstileApi> | null = null;
 
@@ -42,27 +44,23 @@ function loadTurnstile(): Promise<TurnstileApi> {
 type Waiting = { resolve: (token: string) => void; reject: () => void };
 
 /**
- * Verifica Turnstile di un modulo (§29). Senza `prepare` lo script arriva all'invio e il token
- * nasce subito prima della richiesta; `prepare`, chiamata quando si comincia a compilare, avvia la
- * verifica in anticipo e l'invio usa il token già pronto, o ne chiede uno nuovo se è scaduto. Il
- * widget compare soltanto quando Cloudflare chiede un'interazione. Nell'anteprima, senza chiave del
- * sito, e senza azione non c'è verifica.
+ * Verifica Turnstile non bloccante di un modulo: se il widget produce un token in tempo, viene
+ * allegato all'invio; se lo script è bloccato dal browser, va in errore o supera il timeout, il
+ * modulo parte lo stesso senza fermare l'utente.
  */
 export function useTurnstile(action: TurnstileAction | null) {
   const root = useRouteLoaderData<{ turnstileSiteKey?: string }>("root");
   const { preview } = useLinks();
   const siteKey = preview || !action ? undefined : root?.turnstileSiteKey;
-  const { t, language } = useCopy();
+  const { language } = useCopy();
   const container = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const widget = useRef<string | null>(null);
   const waiting = useRef<Waiting | null>(null);
-  // Verifica in corso, condivisa fra anticipo e invio, e token pronto non ancora usato.
   const pending = useRef<Promise<string | null> | null>(null);
   const ready = useRef<string | null>(null);
   const claiming = useRef(false);
-  const [failed, setFailed] = useState(false);
-  // Senza interazione il widget resta fuori dal flusso del modulo, che non cambia spaziatura.
+  const bypassed = useRef(false);
   const [interactive, setInteractive] = useState(false);
 
   useEffect(() => {
@@ -75,7 +73,7 @@ export function useTurnstile(action: TurnstileAction | null) {
     };
   }, [siteKey]);
 
-  /** Verifica in corso o nuova; null se non è riuscita. */
+  /** Verifica in corso o nuova; null se non è riuscita o ha superato l'attesa. */
   function verify(): Promise<string | null> {
     pending.current ??= run().finally(() => {
       pending.current = null;
@@ -85,15 +83,11 @@ export function useTurnstile(action: TurnstileAction | null) {
 
   /** Token per un invio, usato una volta sola: quello anticipato o uno nuovo. */
   async function token(): Promise<string | null> {
-    // Un secondo invio mentre il primo attende la verifica non ne riusa il token.
     if (claiming.current) return null;
     claiming.current = true;
-    setFailed(false);
     try {
       const value = ready.current ?? (await verify());
       ready.current = null;
-      // L'errore compare all'invio: una verifica anticipata fallita non disturba chi compila.
-      if (!value) setFailed(true);
       return value;
     } finally {
       claiming.current = false;
@@ -101,68 +95,76 @@ export function useTurnstile(action: TurnstileAction | null) {
   }
 
   async function run(): Promise<string | null> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const api = await loadTurnstile();
-      return await new Promise<string>((resolve, reject) => {
-        waiting.current = { resolve, reject };
-        const settle = (value: string | null) => {
-          const current = waiting.current;
-          waiting.current = null;
-          if (value) current?.resolve(value);
-          else current?.reject();
-        };
-        if (widget.current) {
-          api.reset(widget.current);
-        } else {
-          widget.current =
-            api.render(container.current!, {
-              sitekey: siteKey,
-              action,
-              language,
-              execution: "execute",
-              appearance: "interaction-only",
-              "response-field": false,
-              "refresh-expired": "manual",
-              callback: (value: string) => settle(value),
-              "error-callback": () => {
-                settle(null);
-                return true;
-              },
-              "timeout-callback": () => settle(null),
-              "expired-callback": () => {
-                ready.current = null;
-              },
-              "unsupported-callback": () => settle(null),
-              "before-interactive-callback": () => setInteractive(true),
-              "after-interactive-callback": () => setInteractive(false),
-            }) ?? null;
-        }
-        if (!widget.current) return settle(null);
-        api.execute(widget.current);
-      });
+      const result = await Promise.race([
+        (async () => {
+          const api = await loadTurnstile();
+          return await new Promise<string>((resolve, reject) => {
+            waiting.current = { resolve, reject };
+            const settle = (value: string | null) => {
+              const current = waiting.current;
+              waiting.current = null;
+              if (value) current?.resolve(value);
+              else current?.reject();
+            };
+            if (widget.current) {
+              api.reset(widget.current);
+            } else {
+              widget.current =
+                api.render(container.current!, {
+                  sitekey: siteKey,
+                  action,
+                  language,
+                  execution: "execute",
+                  appearance: "interaction-only",
+                  "response-field": false,
+                  "refresh-expired": "manual",
+                  callback: (value: string) => settle(value),
+                  "error-callback": () => {
+                    settle(null);
+                    return true;
+                  },
+                  "timeout-callback": () => settle(null),
+                  "expired-callback": () => {
+                    ready.current = null;
+                  },
+                  "unsupported-callback": () => settle(null),
+                  "before-interactive-callback": () => setInteractive(true),
+                  "after-interactive-callback": () => setInteractive(false),
+                }) ?? null;
+            }
+            if (!widget.current) return settle(null);
+            api.execute(widget.current);
+          });
+        })(),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), clientTimeoutMs);
+        }),
+      ]);
+      return result;
     } catch {
       return null;
+    } finally {
+      clearTimeout(timer);
     }
   }
 
   return {
     enabled: Boolean(siteKey),
-    /** Token per un invio fatto dal codice; stringa vuota senza verifica. */
     token: async () => (siteKey ? token() : ""),
-    /** Avvia la verifica prima dell'invio; senza effetto se un token è già pronto o in arrivo. */
     prepare() {
       if (!siteKey || ready.current || pending.current) return;
       void verify().then((value) => {
-        // Arrivato mentre un invio lo attende: è già suo.
         if (!claiming.current) ready.current = value;
       });
     },
-    /**
-     * Invio di un modulo nativo, da chiamare in `onSubmit` dopo la convalida: ferma l'invio, scrive
-     * il token nel modulo e lo ripete con lo stesso pulsante.
-     */
     submit(event: React.FormEvent<HTMLFormElement>) {
       if (!siteKey || event.defaultPrevented) return;
+      if (bypassed.current) {
+        bypassed.current = false;
+        return;
+      }
       const field = input.current;
       if (field?.value) return;
       event.preventDefault();
@@ -170,12 +172,14 @@ export function useTurnstile(action: TurnstileAction | null) {
       const form = event.currentTarget;
       const submitter = (event.nativeEvent as SubmitEvent).submitter;
       void token().then((value) => {
-        if (!value) return;
-        // Con il token già pronto siamo ancora dentro l'evento di invio, che ignorerebbe il nuovo.
         setTimeout(() => {
-          field.value = value;
+          if (value) {
+            field.value = value;
+          } else {
+            field.value = "";
+            bypassed.current = true;
+          }
           form.requestSubmit(submitter);
-          // Il token è già nei dati inviati: tornando indietro la pagina ne chiede uno nuovo.
           field.value = "";
         });
       });
@@ -187,9 +191,6 @@ export function useTurnstile(action: TurnstileAction | null) {
           ref={container}
           className={interactive ? "contents" : "absolute size-0 overflow-hidden"}
         />
-        {failed ? (
-          <FieldError role="alert">{t.access.signInNotices["verifica-non-riuscita"]}</FieldError>
-        ) : null}
       </>
     ) : null,
   };

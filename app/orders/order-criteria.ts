@@ -60,6 +60,25 @@ export function snapshotInstant(cursor: string | null): Date | null {
   return Number.isNaN(at.getTime()) ? null : at;
 }
 
+/** Parametro cursore lato server per sfogliare gli ordini oltre la finestra di una singola pagina. */
+export const afterParam = "dopo";
+
+/** Codifica il cursore `(creationTime, id)` dell'ultimo ordine mostrato. */
+export function formatAfterCursor(order: { createdAt: string; id: string }): string {
+  return `${order.createdAt}~${order.id}`;
+}
+
+/** Decodifica il cursore lato server `dopo`; null se assente o malformato. */
+export function parseAfterCursor(value: string | null): OrderCriteria["after"] | null {
+  if (!value || value.length > 128) return null;
+  const separator = value.indexOf("~");
+  if (separator <= 0 || separator === value.length - 1) return null;
+  const creationTime = value.slice(0, separator);
+  const id = value.slice(separator + 1);
+  if (!id || id.length > 64 || Number.isNaN(Date.parse(creationTime))) return null;
+  return { creationTime, id };
+}
+
 /** Filtri della barra degli Ordini, nell'indirizzo dell'elenco. */
 export const listFilterParams = [
   "negozio",

@@ -95,16 +95,19 @@ export function turnstileToken(form: FormData): string {
 }
 
 /**
- * Avviso da mostrare quando la verifica del modulo non è riuscita; null se la richiesta può
- * proseguire.
+ * Avviso da mostrare quando un token inviato dal modulo fallisce la verifica; null se la richiesta
+ * può proseguire. Se il browser non ha potuto produrre un token (ad-blocker, rete, timeout) o se
+ * Siteverify non risponde, la verifica degrada senza bloccare l'utente: restano i limiti per IP e
+ * per indirizzo email.
  */
 export async function turnstileFailure(
   env: Pick<Env, "APP_ORIGIN" | "TURNSTILE_SECRET_KEY">,
   request: Request,
   form: FormData,
   action: TurnstileAction,
-): Promise<"verifica-non-riuscita" | "verifica-non-disponibile" | null> {
-  const outcome = await verifyTurnstile(env, request, turnstileToken(form), action);
-  if (outcome === "valid") return null;
-  return outcome === "invalid" ? "verifica-non-riuscita" : "verifica-non-disponibile";
+): Promise<"verifica-non-riuscita" | null> {
+  const token = turnstileToken(form);
+  if (!token) return null;
+  const outcome = await verifyTurnstile(env, request, token, action);
+  return outcome === "invalid" ? "verifica-non-riuscita" : null;
 }

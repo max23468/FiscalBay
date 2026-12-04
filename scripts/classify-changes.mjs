@@ -135,7 +135,7 @@ const tooling = [
   // Git e gli strumenti di formato e lint lo leggono; build e Worker no.
   /^\.gitignore$/u,
   /^scripts\/.+\.test\.mjs$/u,
-  /^scripts\/(?:verify-(?:docs|repo|pages)|classify-changes|benchmark|capacity|coverage-report|vitest-durations|pre-push|mutation(?:-vitest|-reuse)?|find-(?:build|deployed)|reset-test-account|site-screenshots|og-images|agent-guard|stripe-account|telegram-bot|telegram-worker|metrics-query|log-archive|zone-protection|alert-monitors|indexnow|credential-expiries|watch-invocations|ebay-mcp|ebay-notifications|recovery|commercial|go-live|surveillance|pages-reuse|browser-evidence|release\/(?:release(?:-notes|-cycle)?|records)|lib\/(?:provider|worker|critical-modules))\.mjs$/u,
+  /^scripts\/(?:verify-(?:docs|repo|pages)|classify-changes|benchmark|capacity|coverage-report|vitest-durations|pre-push|mutation(?:-vitest|-reuse)?|find-(?:build|deployed)|site-screenshots|og-images|agent-guard|stripe-account|telegram-bot|telegram-worker|metrics-query|log-archive|zone-protection|alert-monitors|indexnow|credential-expiries|watch-invocations|ebay-mcp|ebay-notifications|recovery|commercial|go-live|surveillance|pages-reuse|browser-evidence|release\/(?:release(?:-notes|-cycle)?|records)|lib\/(?:provider|worker|critical-modules))\.mjs$/u,
   /^benchmarks\//u,
   /^(?:\.oxfmtrc\.json|\.oxlintrc\.json|knip\.json|stryker\.config\.json|vitest\.(?:benchmark|capacity|mutation)\.config\.ts)$/u,
 ];
@@ -149,8 +149,9 @@ const browserSpec = /^e2e\/([^/]+\.spec)\.ts$/u;
 // Prove browser e loro strumenti, compreso il D1 locale dell'account sintetico: provano la build
 // ma non cambiano l'artefatto distribuito.
 const browser =
-  /^(?:e2e\/|playwright\.config\.ts$|scripts\/(?:browser-tests|local-preview|local-d1|lib\/build-output)\.mjs$)/u;
-const browserRunner = /^scripts\/(?:browser-tests|local-preview|local-d1|lib\/build-output)\.mjs$/u;
+  /^(?:e2e\/|playwright\.config\.ts$|scripts\/(?:browser-tests|local-preview|local-d1|reset-test-account|lib\/build-output)\.mjs$)/u;
+const browserRunner =
+  /^scripts\/(?:browser-tests|local-preview|local-d1|reset-test-account|lib\/build-output)\.mjs$/u;
 
 /**
  * Vero se le due versioni della configurazione differiscono soltanto nei valori
@@ -391,7 +392,7 @@ export const moduleAreas = [
 
 /** Moduli che ogni pagina attraversa, oppure senza un'area che li contenga: provano tutto. */
 export const sharedModules =
-  /^(?:workers\/app\.ts|app\/(?:components\/|copy\/|app\.css$|routes\.ts$|root\.tsx$|entry\.(?:client|server)\.tsx$|(?:access-notice|app-copy|app-links|area-sections|changelog|client-action|error-response|errors|format|i18n|installed-app|limits|markup|money|preferences|request-limits|support|tax-quality|theme-colors|time|trusted-types|view-models|web-analytics)\.ts$|(?:account-area|account-page|area-actions|auth|content-security|request-limits|response-cookies|sealed|whats-new)\.server\.ts$|domain\/(?:history-window|service-notices|service-settings)\.server\.ts$|preview\/(?:(?:scenarios|scenario-orders|state)\.server|scenario-text)\.ts$))/u;
+  /^(?:workers\/app\.ts|app\/(?:components\/|copy\/|app\.css$|routes\.ts$|root\.tsx$|entry\.(?:client|server)\.tsx$|(?:access-notice|app-copy|app-links|area-sections|changelog|client-action|error-response|errors|format|i18n|installed-app|limits|markup|money|preferences|request-limits|support|tax-quality|theme-colors|time|view-models|web-analytics)\.ts$|(?:account-area|account-page|area-actions|auth|content-security|request-limits|response-cookies|sealed|whats-new)\.server\.ts$|domain\/(?:history-window|service-notices|service-settings)\.server\.ts$|preview\/(?:(?:scenarios|scenario-orders|state)\.server|scenario-text)\.ts$))/u;
 
 /** Moduli applicativi senza area dichiarata e fuori da `sharedModules`. */
 export const undeclaredModules = (files) =>
@@ -437,12 +438,13 @@ function moduleArea(file, graph) {
 }
 
 const areaPatterns = {
-  orders: "ordini|ordine|orders|idratazione",
+  orders:
+    "ordini|ordine|orders|idratazione|dettaglio|sblocco|sblocca|quota|ricerca|esportaz|barra|caricamento|scheletro|prova|selezione",
   stores: "negozi|negozio|stores",
-  settings: "impostazioni|settings|superfici",
+  settings: "impostazioni|settings|superfici|novit|notifiche|campanella|esportaz",
   profile: "profilo|profile",
-  auth: "accesso|sicurezza|security|auth|admin|idratazione",
-  public: "pubblico|standalone|public|termini|privacy",
+  auth: "accesso|sicurezza|security|auth|admin|idratazione|account",
+  public: "pubblico|standalone|public|termini|privacy|installat|manifest|offline|badge|app\\b",
 };
 
 /** Aree con prove proprie: i tag `@pages-<area>` del catalogo. */
@@ -668,17 +670,24 @@ export function browserNarrowing(previous, head, base, sources) {
   }
   if (!changed.length) return { reuse: true };
   const versions = committedVersions(changed, previous, head);
+  const prVersions = committedVersions([...own], base, head);
   const since = plan(changed, sources, false, versions);
   if (!since.e2e && !since.deploy) return { reuse: true };
   if (since.e2e && (since.browserGrep === "." || since.core)) return null;
-  const areasOf = (files) => {
+  const areasOf = (files, diffs) => {
     if (!files.length) return [];
-    const result = plan(files, sources, false, versions);
+    const result = plan(files, sources, false, diffs);
     return result.e2e && result.browserGrep === "." ? null : result.areas;
   };
-  const pr = areasOf([...own]);
-  const mine = areasOf(changed.filter((file) => own.has(file)));
-  const shared = areasOf(changed.filter((file) => !own.has(file)));
+  const pr = areasOf([...own], prVersions);
+  const mine = areasOf(
+    changed.filter((file) => own.has(file)),
+    versions,
+  );
+  const shared = areasOf(
+    changed.filter((file) => !own.has(file)),
+    versions,
+  );
   if (!pr || !mine || !shared) return null;
   const areas = [...new Set([...mine, ...shared.filter((area) => pr.includes(area))])].toSorted();
   return { grep: ["@smoke", ...(areas.length ? areaGrep(areas) : []), ...since.specs].join("|") };
@@ -691,13 +700,11 @@ export function distributes(base, head) {
 }
 
 /**
- * File che non cambiano ciò che si distribuisce né il processo che lo pubblica: documenti, voci del
- * changelog, test e spec browser. Le Novità entrano nella build come testo, che il gate della PR
- * controlla e la build Production rilegge. Codice, migration, dipendenze, configurazioni, script,
- * workflow e helper delle prove restano fuori.
+ * File che non cambiano ciò che si distribuisce né il processo che lo pubblica: documenti, test e
+ * spec browser. I frammenti `changes/*.md` possono contenere Novità che entrano nel bundle, quindi
+ * restano esclusi.
  */
-const certificationNeutral =
-  /^(?:docs\/|changes\/[^/]+\.md$|[^/]+\.md$|test\/|e2e\/[^/]+\.spec\.ts$)/u;
+const certificationNeutral = /^(?:docs\/|[^/]+\.md$|test\/|e2e\/[^/]+\.spec\.ts$)/u;
 
 /**
  * Tree la cui certificazione vale per `sha`: il suo e quelli degli antenati da cui `sha` differisce
@@ -862,7 +869,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   if (args.run) {
     if (committed) run("pnpm", [levelScripts[result.gate]]);
     else {
-      const impacts = files.map((file) => fileImpact(file, changes[file]));
+      const lock =
+        files.includes(lockFile) && files.includes(manifestFile)
+          ? dependencyChange(changes[manifestFile]?.before, changes[manifestFile]?.after)
+          : undefined;
+      const impacts = files.map((file) => fileImpact(file, changes[file], lock));
       // Lo stesso controllo della versione di `Verify`, prima del gate: un frammento con Novità su
       // una versione già pubblicata emerge in locale, non nella CI della PR.
       run("node", ["scripts/release/release.mjs", "version-step", "--base", "origin/develop"]);
@@ -876,17 +887,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.a
   // browser disegna o esegue: logica server, WebKit e la suite completa restano alla CI.
   // WebKit in locale costava più dei giri di CI che evitava.
   if (args.browser) {
-    const local = result.e2e && result.browsers !== "chromium";
-    if (local)
+    if (result.e2e)
       run(
         "node",
         ["scripts/browser-tests.mjs", "--grep", result.browserGrep, "--browsers", "chromium"],
         result.matrix ? { E2E_MATRIX: result.matrix } : {},
       );
-    else if (result.e2e)
-      console.log(
-        "Prove browser lasciate alla CI: la modifica non cambia ciò che il browser esegue.",
-      );
-    if (tree) receipt("browser", { browsers: local ? "chromium" : "" });
+    if (tree) receipt("browser", { browsers: result.e2e ? "chromium" : "" });
   }
 }

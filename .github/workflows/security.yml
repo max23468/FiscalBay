@@ -45,6 +45,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: pnpm audit signatures
 
+      - name: Scadenza security.txt
+        if: ${{ !cancelled() }}
+        run: node scripts/verify-repo.mjs --security-txt-expiry
+
       # Il repository è pubblico: regole effettive e protezione si leggono con il token del run.
       - name: Protezione di develop e main
         if: ${{ !cancelled() }}

@@ -56,14 +56,17 @@ export function adminAccess(
 }
 
 /**
- * Motivo per cui la sessione non può aggiungere o rimuovere passkey, oppure null. Un admin deve
- * prima accedere con passkey; gli altri utenti, con un accesso recente qualsiasi.
+ * Motivo per cui la sessione non può aggiungere o rimuovere passkey, oppure null. Un admin che ha
+ * già almeno una passkey deve prima accedere con passkey; se non ne ha ancora nessuna (o per gli
+ * altri utenti) basta un accesso recente qualsiasi, evitando blocchi permanenti.
  */
 export function passkeyChangeBlock(
   session: AuthSession,
   now = new Date(),
+  { hasPasskeys = true }: { hasPasskeys?: boolean } = {},
 ): "conferma-passkey" | "nuovo-accesso" | null {
-  if (session.user.admin && adminAccess(session, now) !== "granted") return "conferma-passkey";
+  if (session.user.admin && hasPasskeys && adminAccess(session, now) !== "granted")
+    return "conferma-passkey";
   return recentSignIn(session, now) ? null : "nuovo-accesso";
 }
 

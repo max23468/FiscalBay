@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "~/components/ui/tabs";
 import { Textarea } from "~/components/ui/textarea";
 
 import { languageNames, languages, type Language } from "../../i18n";
-import { maxTemplateLength } from "../../preferences";
+import { defaultTemplate, maxTemplateLength } from "../../preferences";
 import type { Draft } from "./unsaved";
 
 /**
@@ -55,13 +55,17 @@ export function TemplateSection({ form }: { form: Draft<Record<Language, string>
         onSubmit={(event) => {
           event.preventDefault();
           if (action.pending || !dirty) return;
-          const missing = languages.find((code) => !draft[code].trim());
-          if (missing) {
-            setTab(missing);
-            setEmptyTab(missing);
+          if (!draft[tab].trim()) {
+            setEmptyTab(tab);
             return;
           }
-          submit();
+          // Se l'altra lingua è rimasta vuota, ripristina il suo testo predefinito invece di
+          // bloccare il salvataggio della lingua su cui sta lavorando l'utente.
+          const filled = Object.fromEntries(
+            languages.map((code) => [code, draft[code].trim() || defaultTemplate(code)]),
+          ) as Record<Language, string>;
+          setDraft(filled);
+          submit(filled);
         }}
       >
         <Tabs value={tab} onValueChange={(next) => setTab(next as Language)}>
@@ -101,6 +105,14 @@ export function TemplateSection({ form }: { form: Draft<Record<Language, string>
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={!dirty} pending={action.pending}>
             {action.pending ? t.common.saving : t.common.save}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={!ready || action.pending || draft[tab].trim() === defaultTemplate(tab)}
+            onClick={() => setDraft((current) => ({ ...current, [tab]: defaultTemplate(tab) }))}
+          >
+            {t.settings.template.templateReset}
           </Button>
           <span
             role={state === "error" ? "alert" : "status"}

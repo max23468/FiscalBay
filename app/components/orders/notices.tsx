@@ -205,9 +205,9 @@ export function OrdersNotices({ data }: { data: OrdersPageData }) {
                     ? t.orders.consentUpdateBody
                     : t.orders.consentExpiringBody)(date(notice.at, "date"))}
                   {/* Il consenso è ancora valido: il ricollegamento parte subito dalla
-                      schermata preparatoria, fuori dalle route dell'app. Con eBay che non
-                      risponde resta sospeso, come in Negozi. */}
-                  {ebayDownNotice(data) ? (
+                      schermata preparatoria, fuori dalle route dell'app. Resta sospeso soltanto
+                      durante una manutenzione esplicita delle chiamate eBay. */}
+                  {ebayDownNotice(data)?.maintenance ? (
                     <Button variant="outline" size="sm" disabled focusableWhenDisabled>
                       {t.orders.reconnectStore}
                     </Button>

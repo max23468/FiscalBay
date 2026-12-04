@@ -720,6 +720,13 @@ describe("Better Auth su Workers e D1", () => {
       expect(reset.status).toBe(400);
       expect(await reset.json()).toMatchObject({ code: "PASSWORD_COMPROMISED" });
       expect(requested).toEqual([`https://api.pwnedpasswords.com/range/${sha1.slice(0, 5)}`]);
+      // Se Have I Been Pwned non risponde o va in errore, la registrazione degrada senza bloccare.
+      const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+      range.mockImplementationOnce(async () => new Response(null, { status: 503 }));
+      expect((await signUp("hibp-down@example.invalid", "Password-sicura-hibp-down")).ok).toBe(
+        true,
+      );
+      errors.mockRestore();
     } finally {
       range.mockRestore();
     }

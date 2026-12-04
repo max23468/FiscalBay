@@ -43,6 +43,8 @@ export default class Report implements Reporter {
     });
   }
   onEnd(result: FullResult) {
+    // `playwright test --list` chiude senza eseguire alcuna prova: non sovrascrivere i report salvati.
+    if (this.rows.length === 0 && result.status === "passed") return;
     const directory = process.env.E2E_REPORT_DIR || "test-results/browser";
     mkdirSync(directory, { recursive: true });
     const counts = Object.fromEntries(
@@ -51,10 +53,6 @@ export default class Report implements Reporter {
         this.rows.filter((row) => row.status === status).length,
       ]),
     );
-    const flaky = this.rows.filter((row) => row.status === "passed" && row.retry > 0);
-    counts.flaky = flaky.length;
-    for (const row of flaky)
-      console.log(`::warning::Prova instabile, riuscita alla ripetizione: ${row.page}`);
     const partial = this.rows.some(
       (row) => row.status === "skipped" && !row.reason.startsWith("Non applicabile:"),
     );

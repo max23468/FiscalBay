@@ -164,9 +164,13 @@ async function readSettings({ request, params }: Route.LoaderArgs) {
       sessions,
       recent: recentSignIn(auth, now),
       deletionReady: deletionReauthenticated(auth.session.createdAt, now),
-      passkeyRestriction: passkeyChangeBlock(auth, now),
+      passkeyRestriction: passkeyChangeBlock(auth, now, {
+        hasPasskeys: methods.passkeys.length > 0,
+      }),
       // Avviso da mostrare se la registrazione di una passkey viene rifiutata.
-      passkeyBlock: passkeyChangeBlock(auth, now) ?? "nuovo-accesso",
+      passkeyBlock:
+        passkeyChangeBlock(auth, now, { hasPasskeys: methods.passkeys.length > 0 })
+        ?? "nuovo-accesso",
       pendingEmail,
       passkeySignals: signals,
       notice: accessNotice(new URL(request.url).searchParams, language),

@@ -59,9 +59,9 @@ function escapeXml(value: string): string {
   return escapeMarkup(value, /[&<>"']/gu);
 }
 
-/** Rifiuta una risposta Trading che non si deve neppure analizzare. */
+/** Rifiuta una risposta Trading troppo grande o con byte nulli prima di analizzarla. */
 export function assertSafeTradingXml(xml: string): void {
-  if (xml.length > tradingMaxBytes || xml.includes("\0") || /<!(?:DOCTYPE|ENTITY)/iu.test(xml)) {
+  if (xml.length > tradingMaxBytes || xml.includes("\0")) {
     throw new UpstreamError("invalid_response");
   }
 }

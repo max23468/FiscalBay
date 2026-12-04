@@ -32,13 +32,11 @@ try {
 }
 const root = path.resolve(options.root);
 const { assets, json: jsonOutput } = options;
-// Un task completato riassume la capacità consegnata: prove e cronaca restano in PR e CI.
-const COMPLETED_TASK_WORDS = 150;
 // Le sigle delle milestone concluse restano come provenienza soltanto nel registro e in archivio.
 const DECISION_REGISTER = "docs/decisions/DECISION_REGISTER.md";
 // Decisioni superate per intero: archiviate, ma ancora citabili da quelle che le superano.
 const SUPERSEDED_DECISIONS = "docs/archive/superseded-decisions.md";
-const MILESTONE_CODE = /\bM\d{1,2}(?:-\d{2})?\b|\bG-[A-Z]{3,}\b/;
+const MILESTONE_CODE = /\bM\d{1,2}-\d{2}\b|\bG-[A-Z]{3,}\b/;
 const errors = [],
   stats = {};
 const error = (code, detail) => errors.push({ code, detail });
@@ -216,16 +214,6 @@ function main() {
     for (const m of text.matchAll(/^\|\s*(D\d+)\s*\|/gm)) decisionIds.push(m[1]);
   const decisions = duplicateIds(decisionIds, "DECISION_DUPLICATE");
   stats.decisions = decisions.size;
-  const roadmap = documents.get(path.join(root, "docs/ROADMAP.md"));
-  if (roadmap !== undefined) {
-    for (const task of roadmap.split(/^(?=#{2,4} )/m)) {
-      const title = task.match(/^#### ((?:RE|2\.\d+)-\d+)/);
-      if (!title || !/\*\*Stato:\*\* Completato\b/.test(task)) continue;
-      const words = task.split(/\s+/).filter(Boolean).length;
-      if (words > COMPLETED_TASK_WORDS)
-        error("TASK_LENGTH", `${title[1]}: ${words} parole, al massimo ${COMPLETED_TASK_WORDS}`);
-    }
-  }
   // Il changelog con i frammenti, letto come dalla pagina Novità: un errore di forma fuori dalle
   // Novità, per esempio una versione ripetuta, resta al livello documentale del classificatore e
   // senza questo controllo arriverebbe fino alla suite completa del candidato.

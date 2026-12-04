@@ -31,8 +31,6 @@ import {
 } from "./domain/sign-in-methods.server";
 import { localizedPath } from "./i18n";
 import { maxPasskeyName } from "./limits";
-import { turnstileActions } from "./turnstile";
-import { turnstileFailure } from "./turnstile.server";
 import type { ActionResult } from "./view-models";
 
 /**
@@ -49,7 +47,7 @@ export function securityAuthPath(intent: string, form: FormData): string | null 
 }
 
 /** Esito della conferma dell'identità, letto dal riquadro senza lasciare la pagina. */
-export type ConfirmResult = { ok: boolean; notice?: string };
+export type ConfirmResult = { ok: boolean; notice?: string; switched?: boolean };
 
 /**
  * Richiesta di cancellazione dell'account (§30), dalle Impostazioni o, per chi non ha ancora
@@ -113,12 +111,18 @@ export async function securityAction(
   // posto di quella in uso; dopo una passkey si chiude la sessione precedente, se era dello
   // stesso utente. In entrambi i casi la sessione nuova è un accesso recente.
   if (intent === "conferma-accesso") {
-    const confirmed = (ok: boolean, response?: Response) => {
+    const confirmed = (ok: boolean, response?: Response, switched = false) => {
       const headers = new Headers({ "cache-control": "no-store" });
       for (const cookie of response?.headers.getSetCookie() ?? [])
         headers.append("set-cookie", cookie);
       return data<ConfirmResult>(
-        ok ? { ok } : { ok, notice: appCopy[language].access.confirmFailed },
+        ok
+          ? { ok }
+          : {
+              ok,
+              notice: appCopy[language].access.confirmFailed,
+              ...(switched ? { switched: true } : {}),
+            },
         { status: ok ? 200 : 400, headers },
       );
     };
@@ -136,13 +140,18 @@ export async function securityAction(
     }
     if (field("metodo") === "passkey") {
       const previous = field("precedente");
-      const same =
-        recentSignIn(session)
-        && !!previous
-        && previous.length <= 128
-        && (previous === session.session.id
-          || (await revokeSession(env.DB, session.user.id, previous)));
-      return confirmed(same);
+      const validPrevious = Boolean(previous) && previous.length <= 128;
+      if (recentSignIn(session) && validPrevious) {
+        if (
+          previous === session.session.id
+          || (await revokeSession(env.DB, session.user.id, previous))
+        )
+          return confirmed(true);
+        // La sessione precedente non appartiene all'utente della nuova sessione: un'altra passkey
+        // ha aperto il proprio account.
+        return confirmed(false, undefined, true);
+      }
+      return confirmed(false);
     }
     return confirmed(false);
   }
@@ -184,8 +193,6 @@ export async function securityAction(
   // Il link al proprio indirizzo imposta o cambia la password; al reset crea l'account
   // credential che manca a chi è entrato con Google, eBay o passkey.
   if (intent === "password") {
-    const check = await turnstileFailure(env, request, form, turnstileActions.passwordReset);
-    if (check) return notice(check);
     const response = await forwardToAuth(
       env,
       request,
@@ -225,10 +232,6 @@ export async function securityAction(
   }
 
   if (intent === "cambia-email" || intent === "reinvia-email") {
-    if (intent === "reinvia-email") {
-      const check = await turnstileFailure(env, request, form, turnstileActions.emailLink);
-      if (check) return notice(check);
-    }
     const pending =
       intent === "reinvia-email"
         ? await pendingEmailChange(env.DB, session.user.id, session.user.email)

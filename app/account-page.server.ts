@@ -305,8 +305,6 @@ export async function accessAction(request: Request) {
     if (field("termini") !== "on") return failed("termini", "registrati");
     const wait = await authLimitWait(env, request, "/sign-up/email");
     if (wait) return failed("troppi-tentativi", "registrati", wait);
-    const check = await turnstileFailure(env, request, form, turnstileActions.signUp);
-    if (check) return failed(check, "registrati");
     const response = await forward(
       "/sign-up/email",
       {
@@ -350,11 +348,11 @@ export async function accessAction(request: Request) {
   if (intent === "conferma-codice") {
     // Il filtro per IP precede la lettura della sessione.
     const limited = await authLimitWait(env, request, emailCodeConfirmPath);
+    if (limited) return confirmation("troppi-tentativi", 429);
     const session = await readSession(env, request);
     if (session?.user.emailVerified) return redirect(base, 303);
     const answer = (value: SignInNotice, status: number) =>
       session ? notice(value, base) : confirmation(value, status);
-    if (limited) return answer("troppi-tentativi", 429);
     const otp = field("codice").replace(/\D/gu, "");
     if (otp.length !== 6) return answer("codice-errato", 400);
     const response = await forward(
@@ -410,8 +408,6 @@ export async function accessAction(request: Request) {
     if (!session) return notice("errore");
     if (intent === "verifica") {
       if (session.user.emailVerified) return redirect(base, 303);
-      const check = await turnstileFailure(env, request, form, turnstileActions.emailLink);
-      if (check) return notice(check, base);
       const response = await forward(
         "/send-verification-email",
         { email: session.user.email, callbackURL: base },

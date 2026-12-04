@@ -316,12 +316,19 @@ it("una cancellazione con firma o schema non validi non registra nulla", async (
     body: JSON.stringify(accountDeletion({ userId: "webhook-store" })),
   });
   expect((await receive(altered))?.status).toBe(412);
-  for (const data of [{ userId: "" }, { userId: "seller-synthetic", eiasToken: "x".repeat(257) }])
-    expect((await receive(ebayRequest(accountDeletion(data as { userId: string }))))?.status).toBe(
-      412,
-    );
+  // `userId` vuoto viene rifiutato; campi opzionali malformati degradano a undefined invece di
+  // far rifiutare una cancellazione firmata da eBay.
+  expect((await receive(ebayRequest(accountDeletion({ userId: "" }))))?.status).toBe(412);
   expect((await deletions()).results).toEqual([]);
   expect(send).not.toHaveBeenCalled();
+  expect(
+    (
+      await receive(
+        ebayRequest(accountDeletion({ userId: "seller-synthetic", eiasToken: "x".repeat(257) })),
+      )
+    )?.status,
+  ).toBe(204);
+  expect((await deletions()).results).toMatchObject([{ ebay_user_id: "seller-synthetic" }]);
 });
 
 it("l'ordine di un acquirente cancellato da eBay non ritorna con una nuova conferma", async () => {

@@ -104,6 +104,9 @@ describe("qualità formale degli identificativi", () => {
   it("applica il controllo numerico solo ai tipi italiani riconosciuti", () => {
     for (const [value, expected] of [
       ["12345678903", "valid"],
+      ["IT12345678903", "valid"],
+      ["it01234567897", "valid"],
+      ["IT12345678900", "checksum"],
       ["12345678900", "checksum"],
       ["123", "format"],
       ["00000000000", "format"],

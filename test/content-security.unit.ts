@@ -3,12 +3,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   contentSecurityPolicy,
   documentSecurityHeaders,
-  reportOnlyPolicy,
   scriptNonce,
 } from "../app/content-security.server";
 import { cspViolations, logCspViolations, maxViolationsPerReport } from "../app/csp-report.server";
 import { speculationRules } from "../app/speculation-rules";
-import { installTrustedTypes, trustedScriptUrl, trustedText } from "../app/trusted-types";
 
 const directivesOf = (policy: string) =>
   new Map(
@@ -55,17 +53,9 @@ describe("CSP dei documenti", () => {
     expect(directives.get("report-to")).toEqual(["csp"]);
   });
 
-  it("osserva Trusted Types senza bloccare e invia le segnalazioni all'endpoint dell'origine", () => {
-    expect(directivesOf(reportOnlyPolicy())).toEqual(
-      new Map([
-        ["require-trusted-types-for", ["'script'"]],
-        ["report-uri", ["/api/v1/csp-report"]],
-        ["report-to", ["csp"]],
-      ]),
-    );
+  it("imposta CSP e Reporting-Endpoints sui documenti senza policy Trusted Types fittizie", () => {
     expect(documentSecurityHeaders("bm9uY2U=")).toEqual({
       "Content-Security-Policy": contentSecurityPolicy("bm9uY2U="),
-      "Content-Security-Policy-Report-Only": reportOnlyPolicy(),
       "Reporting-Endpoints": 'csp="/api/v1/csp-report"',
     });
   });
@@ -235,49 +225,5 @@ describe("regole di speculazione delle pagine pubbliche", () => {
     expect(patterns(true)).toEqual(expect.arrayContaining(["/", "/en"]));
     // Le regole viaggiano in ogni pagina pubblica: restano piccole.
     expect(speculationRules(true).length).toBeLessThan(1500);
-  });
-});
-
-describe("policy predefinita di Trusted Types", () => {
-  const site = "https://test.fiscalbay.invalid";
-
-  it("ammette gli script delle sole origini della CSP", () => {
-    expect(trustedScriptUrl("/assets/entry.js", site)).toBe("/assets/entry.js");
-    expect(trustedScriptUrl(`${site}/assets/a.js`, site)).toBe(`${site}/assets/a.js`);
-    expect(
-      trustedScriptUrl("https://challenges.cloudflare.com/turnstile/v0/api.js", site),
-    ).not.toBeNull();
-    expect(
-      trustedScriptUrl("https://static.cloudflareinsights.com/beacon.min.js", site),
-    ).not.toBeNull();
-    for (const url of [
-      "https://script-estraneo.invalid/x.js",
-      "https://challenges.cloudflare.com.invalid/x.js",
-      "data:text/javascript,alert(1)",
-      "javascript:alert(1)",
-      "http://[",
-    ])
-      expect(trustedScriptUrl(url, site), url).toBeNull();
-  });
-
-  it("ammette come HTML o codice soltanto testo senza markup", () => {
-    const json = JSON.stringify({ "@context": "https://dati.invalid", name: "FiscalBay & co" });
-    expect(trustedText(json)).toBe(json);
-    expect(trustedText(speculationRules(false))).toBe(speculationRules(false));
-    expect(trustedText('<img src=x onerror="alert(1)">')).toBeNull();
-    expect(trustedText('{"a":"</script><script>"}')).toBeNull();
-  });
-
-  it("crea la policy predefinita soltanto dove il browser ha Trusted Types", () => {
-    const createPolicy = vi.fn();
-    installTrustedTypes({ trustedTypes: { createPolicy } }, site);
-    expect(createPolicy).toHaveBeenCalledTimes(1);
-    const [name, policy] = createPolicy.mock.calls[0]!;
-    expect(name).toBe("default");
-    expect(policy.createHTML("testo")).toBe("testo");
-    expect(policy.createScript("<b>")).toBeNull();
-    expect(policy.createScriptURL("https://script-estraneo.invalid/x.js")).toBeNull();
-    expect(policy.createScriptURL("/assets/a.js")).toBe("/assets/a.js");
-    expect(() => installTrustedTypes({}, site)).not.toThrow();
   });
 });

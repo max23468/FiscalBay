@@ -17,7 +17,7 @@ describe("verifica Turnstile", () => {
     APP_ORIGIN: "https://test.fiscalbay.it",
     TURNSTILE_SECRET_KEY: "0x4-segreta",
   } as Env;
-  const passed = { success: true, hostname: "test.fiscalbay.it", action: "sign-up" };
+  const passed = { success: true, hostname: "test.fiscalbay.it", action: "password-reset" };
   const client = () =>
     new Request("https://test.fiscalbay.it/accesso", {
       method: "POST",
@@ -28,7 +28,7 @@ describe("verifica Turnstile", () => {
 
   it("accetta il token dell'hostname e dell'azione attesi, inviando chiave, token e IP", async () => {
     const fetcher = answer(passed);
-    expect(await verifyTurnstile(keys, client(), "token", "sign-up", fetcher)).toBe("valid");
+    expect(await verifyTurnstile(keys, client(), "token", "password-reset", fetcher)).toBe("valid");
     const [url, init] = fetcher.mock.calls[0]!;
     expect(url).toBe(siteverify);
     expect(init?.method).toBe("POST");
@@ -42,24 +42,26 @@ describe("verifica Turnstile", () => {
 
   it("rifiuta senza chiamare Siteverify un token assente o oltre 2048 caratteri", async () => {
     const fetcher = answer(passed);
-    expect(await verifyTurnstile(keys, client(), "", "sign-up", fetcher)).toBe("invalid");
-    expect(await verifyTurnstile(keys, client(), "t".repeat(2049), "sign-up", fetcher)).toBe(
+    expect(await verifyTurnstile(keys, client(), "", "password-reset", fetcher)).toBe("invalid");
+    expect(await verifyTurnstile(keys, client(), "t".repeat(2049), "password-reset", fetcher)).toBe(
       "invalid",
     );
     expect(fetcher).not.toHaveBeenCalled();
-    expect(await verifyTurnstile(keys, client(), "t".repeat(2048), "sign-up", fetcher)).toBe(
+    expect(await verifyTurnstile(keys, client(), "t".repeat(2048), "password-reset", fetcher)).toBe(
       "valid",
     );
   });
 
   it.each([
     ["di un altro hostname", { ...passed, hostname: "fiscalbay.it" }],
-    ["di un'altra azione", { ...passed, action: "support" }],
+    ["di un'altra azione", { ...passed, action: "sign-in" }],
     ["senza azione", { success: true, hostname: "test.fiscalbay.it" }],
     ["scaduto o già usato", { success: false, "error-codes": ["timeout-or-duplicate"] }],
     ["non valido", { success: false, "error-codes": ["invalid-input-response"] }],
   ])("rifiuta un token %s senza registrare errori", async (_, body) => {
-    expect(await verifyTurnstile(keys, client(), "token", "sign-up", answer(body))).toBe("invalid");
+    expect(await verifyTurnstile(keys, client(), "token", "password-reset", answer(body))).toBe(
+      "invalid",
+    );
     expect(logs()).toEqual([]);
   });
 
@@ -76,9 +78,9 @@ describe("verifica Turnstile", () => {
     "con %s non decide e registra il guasto",
     async (_, fetcher, failure = "credentials", status?: number) => {
       const input = client();
-      expect(await verifyTurnstile(keys, input, "token", "sign-up", fetcher as typeof fetch)).toBe(
-        "unavailable",
-      );
+      expect(
+        await verifyTurnstile(keys, input, "token", "password-reset", fetcher as typeof fetch),
+      ).toBe("unavailable");
       // Nel log soltanto codice, operazione, guasto e stato: mai token, chiave o risposta.
       expect(logs()).toEqual([
         {
@@ -100,27 +102,32 @@ describe("verifica Turnstile", () => {
       metadata: { result_with_testing_key: true },
     };
     const local = { ...keys, APP_ORIGIN: "http://localhost:5173" } as unknown as Env;
-    expect(await verifyTurnstile(local, client(), "token", "support", answer(testing))).toBe(
+    expect(await verifyTurnstile(local, client(), "token", "email-link", answer(testing))).toBe(
       "valid",
     );
-    expect(await verifyTurnstile(keys, client(), "token", "support", answer(testing))).toBe(
+    expect(await verifyTurnstile(keys, client(), "token", "email-link", answer(testing))).toBe(
       "unavailable",
     );
     expect(logs()).toHaveLength(1);
   });
 
-  it("legge il token dal modulo e ne traduce l'esito in avviso", async () => {
+  it("degrada senza bloccare se il token manca o Siteverify non risponde, ma rifiuta token falsi", async () => {
     const original = globalThis.fetch;
     const form = new FormData();
     try {
       globalThis.fetch = answer(passed);
-      expect(await turnstileFailure(keys, client(), form, "sign-up")).toBe("verifica-non-riuscita");
+      // Senza token (es. ad-blocker o timeout client) non blocca l'utente.
+      expect(await turnstileFailure(keys, client(), form, "password-reset")).toBeNull();
       form.set(turnstileField, "token");
-      expect(await turnstileFailure(keys, client(), form, "sign-up")).toBeNull();
-      globalThis.fetch = answer({}, { status: 500 });
-      expect(await turnstileFailure(keys, client(), form, "sign-up")).toBe(
-        "verifica-non-disponibile",
+      expect(await turnstileFailure(keys, client(), form, "password-reset")).toBeNull();
+      // Un token presente ma rifiutato da Siteverify resta bloccato.
+      globalThis.fetch = answer({ success: false, "error-codes": ["invalid-input-response"] });
+      expect(await turnstileFailure(keys, client(), form, "password-reset")).toBe(
+        "verifica-non-riuscita",
       );
+      // Siteverify non disponibile degrada senza bloccare.
+      globalThis.fetch = answer({}, { status: 500 });
+      expect(await turnstileFailure(keys, client(), form, "password-reset")).toBeNull();
     } finally {
       globalThis.fetch = original;
     }

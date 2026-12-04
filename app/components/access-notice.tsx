@@ -6,14 +6,12 @@ import { useAction } from "~/components/action";
 import { useCopy, useLinks } from "~/components/copy-context";
 import { DeleteAccount, type DeletionAccess } from "~/components/delete-account";
 import { StatusAlert } from "~/components/status";
-import { useTurnstile } from "~/components/turnstile";
 import { Button } from "~/components/ui/button";
 
 import type { AccessNoticeView } from "../access-notice";
 import { supportEmail } from "../app-copy";
 import { accessPath, securityPath, storeNoticeParam } from "../app-links";
 import { localizedPath } from "../i18n";
-import { turnstileActions } from "../turnstile";
 
 /** Esce e rientra; dalla Sicurezza si torna ai metodi di accesso dopo la nuova autenticazione. */
 function SignInAgain() {
@@ -58,7 +56,6 @@ export function VerifyEmail({
   const { t: copy, language } = useCopy();
   const t = copy.access;
   const { preview } = useLinks();
-  const turnstile = useTurnstile(turnstileActions.emailLink);
   const action = useAction();
   const { pathname } = useLocation();
   if (verified) return null;
@@ -93,9 +90,7 @@ export function VerifyEmail({
             method="post"
             action={localizedPath(language, accessPath)}
             className="mt-2 grid justify-items-start gap-2"
-            onSubmit={turnstile.submit}
           >
-            {turnstile.field}
             <Button type="submit" variant="outline" size="sm" name="intent" value="verifica">
               {t.verifyResend}
             </Button>

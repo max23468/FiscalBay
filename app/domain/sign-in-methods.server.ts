@@ -56,6 +56,15 @@ export async function removeAccountMethod(
   return removed.results.length > 0;
 }
 
+/** True se l'utente ha almeno una passkey registrata. */
+export async function hasUserPasskeys(db: D1Database, userId: string): Promise<boolean> {
+  const row = await db
+    .prepare('SELECT 1 FROM "passkey" WHERE "userId" = ? LIMIT 1')
+    .bind(userId)
+    .first();
+  return Boolean(row);
+}
+
 /** Come removeAccountMethod, per una passkey dell'utente. */
 export async function removePasskey(db: D1Database, userId: string, id: string): Promise<boolean> {
   const removed = await db

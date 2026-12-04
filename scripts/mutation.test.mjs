@@ -182,22 +182,25 @@ describe("esito dei mutation test", () => {
   });
   const report = (...mutants) => ({ files: { "app/grants.server.ts": { mutants } } });
 
-  it("accetta mutanti uccisi ed equivalenze motivate", () => {
+  it("accetta mutanti uccisi, timeout (ciclo infinito catturato) ed equivalenze motivate", () => {
     assert.deepEqual(
-      evaluate(report(mutant("Killed"), mutant("Ignored", "equivalente: ordine irrilevante"))),
+      evaluate(
+        report(
+          mutant("Killed"),
+          mutant("Timeout"),
+          mutant("Ignored", "equivalente: ordine irrilevante"),
+        ),
+      ),
       [],
     );
   });
 
-  it("non considera successo sopravvissuti, timeout, errori, esclusioni senza motivo o nessun mutante", () => {
-    const statuses = ["Survived", "NoCoverage", "Timeout", "RuntimeError", "CompileError"];
+  it("non considera successo sopravvissuti, errori, esclusioni senza motivo o nessun mutante", () => {
+    const statuses = ["Survived", "NoCoverage", "RuntimeError", "CompileError"];
     assert.equal(
       evaluate(report(...statuses.map((status) => mutant(status)), mutant("Ignored"))).length,
-      6,
+      5,
     );
-    assert.deepEqual(evaluate(report(mutant("Timeout"))), [
-      "app/grants.server.ts:3:5: ConditionalExpression Timeout",
-    ]);
     assert.deepEqual(evaluate({ files: {} }), ["nessun mutante generato"]);
   });
 
@@ -438,8 +441,11 @@ describe("esito dei mutation test", () => {
     assert.deepEqual(prTargets(["app/auth.server.ts", "app/format.ts"], files), [
       "app/auth.server.ts",
     ]);
-    // Un modulo raggiunto soltanto attraverso un altro import resta al candidato.
-    assert.deepEqual(prTargets(["test/orders.spec.ts"], files), ["app/domain/orders.server.ts"]);
+    // Include anche i moduli critici raggiunti transitivamente dal test cambiato.
+    assert.deepEqual(prTargets(["test/orders.spec.ts"], files), [
+      "app/domain/orders.server.ts",
+      "app/time.ts",
+    ]);
     // Gli helper dei test e i file eliminati non scelgono moduli.
     assert.deepEqual(prTargets(["test/helpers.ts", "app/domain/gone.server.ts"], files), []);
   });

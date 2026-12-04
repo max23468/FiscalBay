@@ -11,27 +11,40 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** Comandi che perdono lavoro altrui o riscrivono la storia, e quelli fuori dal provider fissato. */
+/**
+ * Comandi realmente eseguiti (a inizio riga o dopo un separatore di shell, mai dentro stringhe o
+ * argomenti di `grep`/`git commit -m`) che perdono lavoro o riscrivono la storia condivisa.
+ */
+const cmdStart = String.raw`(?:^|(?:&&|\|\||[;|\n])\s*)`;
 const commandRules = [
   [
-    /\bgit\s+reset\s+(?:\S+\s+)*--hard\b/u,
-    "git reset --hard perde le modifiche non committate, anche di altre sessioni.",
+    new RegExp(`${cmdStart}git\\s+reset\\s+(?:\\S+\\s+)*--hard\\b`, "u"),
+    "git reset --hard perde le modifiche non committate.",
   ],
   [
-    /\bgit\s+push\b[^|;&]*\s(?:--force(?:-with-lease)?|-f)\b/u,
-    "Niente riscritture della storia condivisa: un nuovo commit corregge il precedente.",
+    new RegExp(`${cmdStart}git\\s+push\\b[^|;&]*\\s(?:--force(?!-with-lease)|-f)\\b`, "u"),
+    "Niente force push distruttivo: usa un nuovo commit oppure --force-with-lease su un branch di lavoro.",
   ],
   [
-    /\bgit\s+stash(?!\s+(?:list|show)\b)/u,
-    "git stash sposta le modifiche delle altre sessioni che usano lo stesso checkout.",
-  ],
-  [/\bgit\s+clean\s+(?:\S+\s+)*-\w*f/u, "git clean -f cancella file nuovi non ancora versionati."],
-  [
-    /\bgit\s+(?:checkout\s+--|restore)\s+(?:\S+\s+)*\.(?:\s|$)/u,
-    "Ripristinare tutto il checkout scarta il lavoro non committato di altre sessioni.",
+    new RegExp(
+      `${cmdStart}git\\s+push\\b[^|;&]*--force-with-lease[^|;&]*\\b(?:main|develop)\\b`,
+      "u",
+    ),
+    "Niente riscritture della storia su main o develop.",
   ],
   [
-    /\bwrangler\s+(?:deploy|versions\s+(?:upload|deploy)|secret\s+put|d1\s+\S+(?:\s+\S+)*\s+--remote)\b/u,
+    new RegExp(`${cmdStart}git\\s+clean\\s+(?:\\S+\\s+)*-\\w*f`, "u"),
+    "git clean -f cancella file nuovi non ancora versionati.",
+  ],
+  [
+    new RegExp(`${cmdStart}git\\s+(?:checkout\\s+--|restore)\\s+(?:\\S+\\s+)*\\.(?:\\s|$)`, "u"),
+    "Ripristinare tutto il checkout scarta il lavoro non committato.",
+  ],
+  [
+    new RegExp(
+      `${cmdStart}(?:pnpm\\s+(?:exec\\s+)?)?wrangler\\s+(?:deploy|versions\\s+(?:upload|deploy)|secret\\s+put|d1\\s+\\S+(?:\\s+\\S+)*\\s+--remote)\\b`,
+      "u",
+    ),
     "Cloudflare si gestisce con `pnpm exec cf` e `cloudflare.config.ts`; Wrangler resta per `tail` e D1 locale (D170).",
   ],
 ];

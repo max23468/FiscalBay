@@ -5,7 +5,6 @@ import type { AccountArea } from "./account-area.server";
 import { appCopy, type AppCopy } from "./app-copy";
 import { startTrial } from "./domain/grants.server";
 import { serviceSetting } from "./domain/service-settings.server";
-import { ebayOutages, listStores } from "./domain/stores.server";
 import { logFailure } from "./errors";
 import { languageFromPath } from "./i18n";
 import type { RequestLimit } from "./request-limits";
@@ -83,18 +82,13 @@ export const trialAction: AreaAction = {
 };
 
 /**
- * Una lettura richiesta da Ordini o Negozi resta sospesa con le chiamate eBay spente dalla console,
- * oppure con eBay che non risponde nell'ambiente richiesto o in quello del negozio.
+ * Una lettura richiesta da Ordini o Negozi resta sospesa soltanto se le chiamate eBay sono state
+ * spente dalla console di amministrazione. Due letture fallite di un negozio mostrano un avviso ma
+ * non impediscono all'utente di riprovare o ricollegare il negozio.
  */
 export async function suspendedEbayRead(
-  userId: string,
-  target: { environment: EbayEnvironment } | { storeId: string },
-): Promise<"ebayPaused" | "ebayDown" | null> {
-  if (!(await serviceSetting(env.DB, "ebay_calls"))) return "ebayPaused";
-  const stores = await listStores(env.DB, userId);
-  const environment =
-    "environment" in target
-      ? target.environment
-      : stores.find((store) => store.id === target.storeId)?.ebayEnvironment;
-  return environment && ebayOutages(stores).has(environment) ? "ebayDown" : null;
+  _userId: string,
+  _target: { environment: EbayEnvironment } | { storeId: string },
+): Promise<"ebayPaused" | null> {
+  return (await serviceSetting(env.DB, "ebay_calls")) ? null : "ebayPaused";
 }

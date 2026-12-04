@@ -1,7 +1,7 @@
 import type { ShouldRevalidateFunctionArgs } from "react-router";
 
 import { isDemoPath } from "../app-links";
-import { listFilterParams, snapshotParam } from "./order-criteria";
+import { afterParam, listFilterParams, snapshotParam } from "./order-criteria";
 
 /** Ordini mostrati per ogni «Carica altri», nell'area reale e nell'anteprima. */
 export const ordersPageSize = 6;
@@ -26,6 +26,7 @@ export function listFilters(params: URLSearchParams): URLSearchParams {
 export function withoutListPosition(params: URLSearchParams): URLSearchParams {
   const next = new URLSearchParams(params);
   next.delete(pagesParam);
+  next.delete(afterParam);
   next.delete(snapshotParam);
   return next;
 }

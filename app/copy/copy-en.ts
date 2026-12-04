@@ -502,7 +502,8 @@ export const en: AppCopy = {
     elsewhereTitle: "Store already connected to another account",
     elsewhereBody:
       "This eBay store is connected to another FiscalBay account. Sign in with that account or contact support.",
-    ebayDown: "eBay is not responding: syncing and reconnecting are paused.",
+    ebayDown:
+      "eBay is not responding: recent reads failed. You can still retry or reconnect your store.",
     ebayPaused:
       "eBay reads are paused for maintenance: syncing and connecting resume as soon as possible.",
     requested: {
@@ -843,6 +844,7 @@ export const en: AppCopy = {
       templateIntro:
         "When eBay does not provide the tax code, you can copy this message from the order and send it to the buyer through your own channels.",
       templateHint: "{ordine} is replaced with the order number.",
+      templateReset: "Reset to default",
       templateFailed: "Template not saved. Your text is still here: try again.",
       templateLanguage: "Template language",
       templateInvalid: "Write the template in both languages, within 2,000 characters.",

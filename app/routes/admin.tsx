@@ -115,7 +115,7 @@ export async function action({ request }: Route.ActionArgs) {
   const { session, access, agent } = await areaPage(request, () => adminSession(request));
   if (access === "granted") return runAdminAction(request, session!.user.id, language);
   // Il token tecnico esegue le stesse operazioni, con l'etichetta come autore (D213).
-  if (agent) return runAdminAction(request, agentActor(agent), language);
+  if (agent) return runAdminAction(request, agentActor(agent), language, { bearer: true });
   throw data(null, { status: 404 });
 }
 

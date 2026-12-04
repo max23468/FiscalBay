@@ -66,7 +66,6 @@ async function writeObject(
     parts.push(await upload.uploadPart(parts.length + 1, bytes));
   };
   try {
-    // Stryker disable BlockStatement,AssignmentOperator: un corpo vuoto o una dimensione che cresce lasciano i cicli senza uscita e Stryker li conta come Timeout; la prova con un file di più parti verifica ogni parte.
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
@@ -79,7 +78,6 @@ async function writeObject(
         size -= exportPartBytes;
       }
     }
-    // Stryker restore BlockStatement,AssignmentOperator
     if (!upload) {
       await bucket.put(key, concat(chunks, size), options);
       return;
@@ -180,7 +178,6 @@ export async function deleteExportFiles(
   select: (limit: number) => D1PreparedStatement,
 ): Promise<number> {
   let purged = 0;
-  // Stryker disable BlockStatement,ConditionalExpression,EqualityOperator,ArrowFunction: un corpo vuoto, un'uscita mancata o identificativi persi lasciano il ciclo senza uscita e Stryker li conta come Timeout; le prove di pulizia verificano righe e oggetti eliminati.
   for (;;) {
     const { results } = await select(purgeBatch).run<{ id: string }>();
     if (results.length === 0) break;
@@ -191,7 +188,6 @@ export async function deleteExportFiles(
       .run();
     purged += ids.length;
   }
-  // Stryker restore BlockStatement,ConditionalExpression,EqualityOperator,ArrowFunction
   return purged;
 }
 

@@ -125,7 +125,7 @@ function InactivityNotice({ stores }: { stores: StoreView[] }) {
 function ConnectButton({ data }: { data: StoresPageData }) {
   const { t } = useCopy();
   const action = useAction();
-  if (data.connectHref && !data.ebayDown.includes("production")) {
+  if (data.connectHref && !data.ebayMaintenance) {
     return (
       <Link to={connectFromStores(data.connectHref)} {...buttonLink()}>
         <Plus aria-hidden="true" data-icon="inline-start" />
@@ -134,10 +134,7 @@ function ConnectButton({ data }: { data: StoresPageData }) {
     );
   }
   return (
-    <Button
-      disabled={data.ebayDown.includes("production")}
-      onClick={() => action.run("store-connect")}
-    >
+    <Button disabled={data.ebayMaintenance} onClick={() => action.run("store-connect")}>
       <Plus aria-hidden="true" data-icon="inline-start" />
       {t.stores.connect}
     </Button>

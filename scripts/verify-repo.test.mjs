@@ -50,14 +50,14 @@ describe("sigle di piano", () => {
     );
   });
 
-  it("rifiuta sigle in codice, test, log e nomi di file", () => {
+  it("rifiuta sigle di task e gate senza bloccare i tracciati SVG (es. M26)", () => {
     const errors = checkPlanCodes([
       { path: "app/orders.ts", text: `// completa ${task}` },
-      { path: "test/orders.spec.ts", text: `describe("${milestone} sync")` },
+      { path: "app/preview/icon.ts", text: '<path d="M26 62C22 36"/>' },
       { path: "app/errors.ts", text: `console.log("${gate}")` },
-      { path: "migrations/0009_m3_sync.sql", text: "" },
+      { path: "migrations/0009_m3-01_sync.sql", text: "" },
     ]);
-    assert.equal(errors.length, 4);
+    assert.equal(errors.length, 3);
   });
 });
 
@@ -232,13 +232,17 @@ describe("security.txt", () => {
     assert.deepEqual(checkSecurityTxt([file("2027-11-01T00:00:00.000Z")], now), []);
   });
 
-  it("chiede il rinnovo vicino alla scadenza e rifiuta file incompleti", () => {
-    assert.deepEqual(checkSecurityTxt([file("2026-11-20T00:00:00.000Z")], now), [
-      "public/.well-known/security.txt: Expires entro 30 giorni, da rinnovare",
-    ]);
-    assert.deepEqual(checkSecurityTxt([file("2028-11-20T00:00:00.000Z")], now), [
-      "public/.well-known/security.txt: Expires oltre un anno",
-    ]);
+  it("chiede il rinnovo vicino alla scadenza solo con checkExpiry e rifiuta file incompleti", () => {
+    // Nel gate locale/CI ordinario non rompe build deterministiche o git bisect.
+    assert.deepEqual(checkSecurityTxt([file("2026-11-20T00:00:00.000Z")], now), []);
+    assert.deepEqual(
+      checkSecurityTxt([file("2026-11-20T00:00:00.000Z")], now, { checkExpiry: true }),
+      ["public/.well-known/security.txt: Expires entro 30 giorni, da rinnovare"],
+    );
+    assert.deepEqual(
+      checkSecurityTxt([file("2028-11-20T00:00:00.000Z")], now, { checkExpiry: true }),
+      ["public/.well-known/security.txt: Expires oltre un anno"],
+    );
     assert.deepEqual(
       checkSecurityTxt([{ path: "public/.well-known/security.txt", text: "Expires: x" }], now),
       [

@@ -7,7 +7,6 @@ import { CheckboxOption } from "~/components/checkbox-option";
 import { useCopy } from "~/components/copy-context";
 import { useFieldErrors } from "~/components/form-validation";
 import { StatusAlert } from "~/components/status";
-import { useTurnstile } from "~/components/turnstile";
 import { Button } from "~/components/ui/button";
 import {
   Field,
@@ -21,7 +20,6 @@ import { Textarea } from "~/components/ui/textarea";
 
 import { supportEmail } from "../../app-copy";
 import { maxSupportMessage, supportFields, supportTopics } from "../../support";
-import { turnstileActions, turnstileField } from "../../turnstile";
 import type { DiagnosticsView } from "../../view-models";
 import { Group, SimpleSelect } from "./controls";
 
@@ -83,7 +81,6 @@ function SupportForm({
   const action = useAction((result) => {
     if (result.ok) form.current?.reset();
   });
-  const turnstile = useTurnstile(turnstileActions.support);
   const [topic, setTopic] = useState("orders");
   const [error, setError] = useState(false);
   const sent = !error && action.result?.ok === true;
@@ -93,10 +90,8 @@ function SupportForm({
     required: t.settings.support.messageRequired,
   });
   const message = v.control("message");
-  // La richiesta parte con il token della verifica, che nasce al momento dell'invio.
-  const send = async (fields: Record<string, string>) => {
-    const token = await turnstile.token();
-    if (token !== null) action.run("support", { ...fields, [turnstileField]: token });
+  const send = (fields: Record<string, string>) => {
+    action.run("support", fields);
   };
   const diag = t.settings.support.diag;
   const rows = diagnostics
@@ -186,7 +181,6 @@ function SupportForm({
               )}
             </FieldSet>
           </FieldGroup>
-          {turnstile.field}
           <Button type="submit" className="w-fit" disabled={action.pending}>
             {t.settings.support.send}
           </Button>
