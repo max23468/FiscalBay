@@ -348,7 +348,8 @@ function AccountMenu({
           className="rounded-full"
         />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-60">
+      {/* Il trigger è nella barra sticky: fixed evita il salto del menu quando la pagina scorre. */}
+      <DropdownMenuContent align="end" positionMethod="fixed" className="min-w-60">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="flex items-center gap-3 px-1.5 py-1.5">
             <InitialsTile name={account.name} fallback={account.email} className="rounded-full" />
