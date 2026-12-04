@@ -72,7 +72,7 @@ export function formatAfterCursor(order: { createdAt: string; id: string }): str
 export function parseAfterCursor(value: string | null): OrderCriteria["after"] | null {
   if (!value || value.length > 128) return null;
   const separator = value.indexOf("~");
-  if (separator <= 0 || separator === value.length - 1) return null;
+  if (separator < 0 || separator === value.length - 1) return null;
   const creationTime = value.slice(0, separator);
   const id = value.slice(separator + 1);
   if (id.length > 64 || Number.isNaN(Date.parse(creationTime))) return null;

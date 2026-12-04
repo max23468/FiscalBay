@@ -1332,6 +1332,7 @@ describe("cursore lato server dell'elenco ordini", () => {
     expect(parseAfterCursor(null)).toBeNull();
     expect(parseAfterCursor("")).toBeNull();
     expect(parseAfterCursor("senza-separatore")).toBeNull();
+    expect(parseAfterCursor(`${iso}1`)).toBeNull();
     expect(parseAfterCursor("~ord-1")).toBeNull();
     expect(parseAfterCursor(`${iso}~`)).toBeNull();
     expect(parseAfterCursor("data-non-valida~ord-1")).toBeNull();
